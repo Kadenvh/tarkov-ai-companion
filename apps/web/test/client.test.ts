@@ -87,4 +87,28 @@ describe("createClient", () => {
     expect(captured?.body).toBe(JSON.stringify({ goals: [{ type: "kappa" }] }));
     expect((captured?.headers as Record<string, string>)["content-type"]).toBe("application/json");
   });
+
+  it("POSTs an empty JSON object when no body is supplied", async () => {
+    let captured: RequestInit | undefined;
+    const fetchFn: FetchLike = async (_input, init) => {
+      captured = init;
+      return jsonResponse(200, {});
+    };
+    const client = createClient({ fetchFn });
+    await client.post("/api/sync");
+    expect(captured?.body).toBe("{}");
+  });
+
+  it("PUTs a JSON body", async () => {
+    let captured: RequestInit | undefined;
+    const client = createClient({
+      fetchFn: async (_input, init) => {
+        captured = init;
+        return jsonResponse(200, {});
+      },
+    });
+    await client.put("/api/ledger/1/annotation", { tags: ["task"] });
+    expect(captured?.method).toBe("PUT");
+    expect(captured?.body).toBe(JSON.stringify({ tags: ["task"] }));
+  });
 });

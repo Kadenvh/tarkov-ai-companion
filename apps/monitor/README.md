@@ -1,4 +1,8 @@
-# @tac/monitor
+# @tac/monitor (legacy prototype)
+
+This browser monitor proved the timer and alert concepts. Its useful behavior is
+being consolidated into the Electron Raid Panel; do not treat it as a second
+daily-driver application or as TarkovMonitor.
 
 A **TarkovMonitor-style live companion** for tarkov-ai-companion. It is a pure
 consumer of the service's event stream — it connects to `@tac/service` over the
@@ -9,9 +13,9 @@ T0, like the rest of the suite).
 Run it as the third process alongside the service and agent:
 
 ```bash
-pnpm service    # daemon + UI   → http://localhost:3141   (must be running)
-pnpm agent      # AI copilot    → :3142                   (optional)
-pnpm monitor    # live monitor  → http://localhost:3143
+corepack pnpm service    # daemon + UI   → http://localhost:3141   (must be running)
+corepack pnpm agent      # AI copilot    → :3142                   (optional)
+corepack pnpm monitor    # legacy monitor prototype → http://localhost:3143
 ```
 
 Then open **http://localhost:3143** and click **Enable sound** once (browsers
@@ -46,7 +50,7 @@ block audio until a user gesture) to arm voice + chime alerts.
   > enabling so you never feed malformed data into the community dataset.
   > Goons reports need an account id — set `TAC_MONITOR_ACCOUNT_ID`.
 
-Quest completion is auto-marked by the service's TarkovTracker mirror (Goals →
+Quest completion is projected from the service's TarkovTracker feed (Goals →
 TarkovTracker sync), so the monitor doesn't duplicate that.
 
 ## Attribution
@@ -76,5 +80,5 @@ per-device in the browser.
 ## Start on boot (optional, Windows)
 
 Same recipe as the service/agent: create a shortcut running
-`pnpm --filter @tac/monitor start` in `shell:startup`, or add a Task Scheduler
+`corepack pnpm --filter @tac/monitor start` in `shell:startup`, or add a Task Scheduler
 entry. See `apps/service/README.md` for the full walkthrough.

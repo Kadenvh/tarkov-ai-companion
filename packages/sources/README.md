@@ -13,7 +13,7 @@ later the EFT wiki).
 | `capabilities.ts` / `source.ts` / `cache.ts` / `quota.ts` / `registry.ts` | **T0** | Pure types + in-memory cache/quota/registry + provenance helpers. No I/O of their own. |
 | `http.ts` | **T0** | Network reads of public data. Never touches the game process/memory/input/packets. |
 | `sources/tarkov-dev-json.ts` | **T0** | Read-only, unauthenticated reads of public tarkov.dev JSON (game-data + prices). |
-| `sources/tarkovtracker.ts` | **T0** | Read-only read of the user's *own* progress via a user token. Authenticates a REST read only — no game contact. **Writes are default-off (not implemented).** |
+| `sources/tarkovtracker.ts` | **T0** | Read-only projection of the user's own authoritative progress via a user token. Authenticates REST reads only—no game contact and no write capability. |
 
 **Everything here is read-only and network-only.** No code path touches the EFT
 process, memory, input, window, or packets. No writes to TarkovTracker (would
@@ -55,8 +55,8 @@ into `@tac/shared` and shared by both layers (SPEC-10 §Design). We do not refac
 ## How to test
 
 ```
-pnpm --filter @tac/sources typecheck
-pnpm --filter @tac/sources test
+corepack pnpm --filter @tac/sources typecheck
+corepack pnpm --filter @tac/sources test
 ```
 
 Unit tests inject `fetchImpl` with fixture responses (`test/fixtures/`) and never

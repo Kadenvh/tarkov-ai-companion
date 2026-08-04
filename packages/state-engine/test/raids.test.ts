@@ -45,6 +45,24 @@ describe("RaidAssembler lifecycle", () => {
     expect(ended.draft.durationSec).toBeCloseTo(2130, 0);
   });
 
+  it("infers one raid end from the results-scene unload", () => {
+    const a = new RaidAssembler("regular");
+    const signals = seq(a, [
+      { kind: "matchConfirmed", sid: "SID5", location: "Woods", shortId: "EEEEEE", ts: "2026-07-30T09:16:10.000" },
+      { kind: "gameStarted", ts: "2026-07-30T09:17:09.000" },
+      { kind: "postRaid", ts: "2026-07-30T09:53:49.137" },
+      { kind: "postRaid", ts: "2026-07-30T09:53:49.200" },
+    ]);
+
+    expect(signals.map((s) => s.type)).toEqual(["confirmed", "started", "ended"]);
+    expect(signals.at(-1)?.draft).toMatchObject({
+      map: "woods",
+      endedAt: "2026-07-30T09:53:49.137",
+      durationSec: 2200.1,
+      endInferred: true,
+    });
+  });
+
   it("treats a repeated shortId as a reconnect, not a new raid", () => {
     const a = new RaidAssembler("regular");
     const first = seq(a, [
@@ -81,5 +99,43 @@ describe("RaidAssembler lifecycle", () => {
     const signals = a.flush("2026-07-11T06:30:00.000");
     expect(signals).toHaveLength(1);
     expect(signals[0]?.draft).toMatchObject({ map: "lighthouse", mode: "pve", endInferred: true });
+  });
+
+  it("restores a persisted active raid after a service restart", () => {
+    const a = new RaidAssembler();
+    a.restoreStarted({
+      sid: "SID6",
+      map: "Woods",
+      mode: "regular",
+      ts: "2026-07-30T10:56:10.599",
+    });
+    const signals = a.next({ kind: "postRaid", ts: "2026-07-30T11:30:00.000" });
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.draft).toMatchObject({
+      sid: "SID6",
+      map: "woods",
+      startedAt: "2026-07-30T10:56:10.599",
+      endedAt: "2026-07-30T11:30:00.000",
+      endInferred: true,
+    });
+  });
+
+  it("ignores stale replayed events before a restored raid start", () => {
+    const a = new RaidAssembler();
+    a.restoreStarted({
+      sid: "SID7",
+      map: "Woods",
+      mode: "regular",
+      ts: "2026-07-30T18:22:43.000",
+    });
+
+    expect(a.next({ kind: "postRaid", ts: "2026-07-30T18:03:15.000" })).toEqual([]);
+    const signals = a.next({ kind: "postRaid", ts: "2026-07-30T18:46:10.000" });
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.draft).toMatchObject({
+      sid: "SID7",
+      endedAt: "2026-07-30T18:46:10.000",
+      durationSec: 1407,
+    });
   });
 });

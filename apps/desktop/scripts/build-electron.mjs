@@ -22,7 +22,7 @@ await mkdir(outdir, { recursive: true });
 const shared = {
   bundle: true,
   platform: "node",
-  target: "node26",
+  target: "node24",
   external: ["electron"],
   sourcemap: true,
   logLevel: "info",

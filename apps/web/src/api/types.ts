@@ -18,14 +18,7 @@ export interface HealthResponse {
   gameMode: string;
   gameVersion?: string | null;
   patchDetected?: boolean;
-  /** M2.7 TarkovTracker mirror status; null/absent = no token configured */
-  trackerSync?: {
-    enabled: boolean;
-    disabledReason: string | null;
-    queued: number;
-    backoffUntil: number | null;
-    lastError: string | null;
-  } | null;
+  progression?: ProgressionStatus;
 }
 
 export interface ProfilesResponse {
@@ -36,6 +29,18 @@ export interface ProfilesResponse {
 
 /** Tolerant /api/state dump — normalized via readPlayerState(). */
 export type StateResponse = Record<string, unknown>;
+
+export interface RaidPulseSample {
+  id: number;
+  score: number;
+  elapsedSec: number;
+  ts: string;
+}
+
+export interface RaidPulseResponse {
+  active: boolean;
+  samples: RaidPulseSample[];
+}
 
 export interface ManualStateBody {
   level?: number;
@@ -69,8 +74,6 @@ export interface PlannerWeights {
   task: number;
   xp: number;
   criticality: number;
-  /** map id OR normalizedName -> cost multiplier (>1 aversion, <1 preference) */
-  mapCost: Record<string, number>;
 }
 
 export interface GoalsResponse {
@@ -83,6 +86,77 @@ export interface PlannedRaidTask {
   name: string;
   anyMap: boolean;
   reasons: string[];
+  value?: {
+    total: number;
+    effortAdjusted: number;
+    components: { completion: number; experience: number; progression: number };
+    experience: number;
+    downstreamGoalTasks: number;
+    directUnlocks: { id: string; name: string }[];
+    requiredFor: ("goal-path" | "kappa" | "lightkeeper")[];
+  };
+  intent?: "complete" | "progress";
+  estimatedRaids?: number;
+  targets?: {
+    id: string;
+    description: string;
+    current: number;
+    target: number;
+    estimatedRaids?: number;
+    baselineRaids?: number;
+    observed?: {
+      source: "objective" | "map";
+      attempts: number;
+      advances: number;
+      smoothedHitRate: number;
+    };
+  }[];
+  feasibility?: {
+    confidence: "high" | "medium" | "low";
+    bottleneck: string | null;
+    constraints: string[];
+    basis: string;
+    calibration?: {
+      enabled: boolean;
+      applied: boolean;
+      samples: number;
+      lastObservedAt: string | null;
+    };
+  };
+}
+
+export interface PlanAlternative {
+  map: string;
+  tasks: { id: string; name: string }[];
+  score: number;
+  scoreDeltaPct: number;
+  estimatedRaids: number;
+  expectedRaidsSaved: number;
+  reasons: string[];
+}
+
+export interface RouteValueReceipt {
+  immediate: number;
+  followOn: number;
+  total: number;
+  lookaheadDiscount: number;
+  newlyAvailableTasks: { id: string; name: string; map: string | null }[];
+  freeTasksUnlocked: { id: string; name: string }[];
+}
+
+export interface RouteSummary {
+  immediateUtility: number;
+  lookaheadUtility: number;
+  totalUtility: number;
+  mapSequence: string[];
+  unlocks: { raidIndex: number; tasks: RouteValueReceipt["newlyAvailableTasks"] }[];
+  levelThresholds: {
+    taskId: string;
+    name: string;
+    requiredLevel: number;
+    status: "cleared" | "blocked";
+    raidIndex: number | null;
+  }[];
 }
 
 /**
@@ -114,6 +188,9 @@ export interface PlannedRaid {
   levelBefore: number;
   levelAfter: number;
   score: number;
+  mapOpportunity?: { compatibleTasks: number; pinnedTasks: number; anyMapTasks: number };
+  routeValue?: RouteValueReceipt;
+  alternatives?: PlanAlternative[];
   /** foresight warnings attached per raid (CONTRACTS §5.2) */
   warnings?: ForesightWarning[];
 }
@@ -125,6 +202,7 @@ export interface Plan {
   remainingGoalTasks: number;
   levelStalls: { taskId: string; name: string; requiredLevel: number }[];
   reachedLevel: number;
+  route?: RouteSummary;
 }
 
 export interface PlanResponse extends Plan {
@@ -135,6 +213,60 @@ export interface PlanResponse extends Plan {
   mapNames?: Record<string, string>;
   /** alternative attachment point some services use: warnings beside the plan */
   warnings?: ForesightWarning[] | Record<string, ForesightWarning[]>;
+  mission?: MissionStatus;
+}
+
+export interface MissionEffortSample {
+  attempts: number;
+  advances: number;
+  lastObservedAt: string;
+}
+
+export interface MissionHistoryRow {
+  raidId: number;
+  map: string;
+  outcome: string;
+  reviewedAt: string;
+  expectedObjectives: number;
+  objectivesAdvanced: number;
+  hit: boolean;
+  objectiveHitRate: number;
+}
+
+export interface MissionBottleneck {
+  kind: "map" | "task";
+  id: string;
+  name: string;
+  attempts: number;
+  advances: number;
+  hitRate: number;
+  smoothedHitRate: number;
+  lowConfidence: boolean;
+  lastObservedAt: string;
+}
+
+export interface MissionStatus {
+  calibrationEnabled: boolean;
+  minimumSamples: number;
+  evidence: {
+    capturedPlanRaids: number;
+    reviewedPlannedRaids: number;
+    plannedRaids: number;
+    reviewCoverage: number;
+    planHits: number;
+    planHitRate: number | null;
+    objectiveOpportunities: number;
+    objectiveAdvances: number;
+    objectiveHitRate: number | null;
+    averageAdvancesPerReviewedRaid: number | null;
+    lowConfidence: boolean;
+    lastReviewedAt: string | null;
+    objectives: Record<string, MissionEffortSample>;
+    tasks: Record<string, MissionEffortSample>;
+    maps: Record<string, MissionEffortSample>;
+    history: MissionHistoryRow[];
+    bottlenecks: MissionBottleneck[];
+  };
 }
 
 export type ForesightResponse = ForesightWarning[] | { warnings: ForesightWarning[] };
@@ -161,10 +293,32 @@ export interface AcquisitionItem {
   name: string;
   count: number;
   fir: boolean;
+  reusable: boolean;
   forTasks: { id: string; name: string }[];
   route: AcquisitionRoute;
   alternatives: AcquisitionRoute[];
   reasons: string[];
+  ownedCount: number;
+  shortage: number;
+  remainingCostRubles: number;
+  replacementExposureRubles: number;
+  ready: boolean;
+  status: "ready" | "owned" | "acquire" | "find";
+  craftAvailable: boolean;
+}
+
+export interface OwnedItemCount {
+  total: number;
+  fir: number;
+}
+
+export interface PreparationState {
+  schemaVersion: 1;
+  budgetRubles: number | null;
+  maxLossRubles: number | null;
+  owned: Record<string, OwnedItemCount>;
+  ready: string[];
+  updatedAt: string | null;
 }
 
 export interface AcquisitionPlan {
@@ -172,6 +326,17 @@ export interface AcquisitionPlan {
   items: AcquisitionItem[];
   totalRubles: number;
   craftSchedule: { itemId: string; station: string; startBy: string; minutes: number }[];
+  economy: {
+    budgetRubles: number | null;
+    requiredSpendRubles: number;
+    budgetRemainingRubles: number | null;
+    budgetShortfallRubles: number;
+    replacementExposureRubles: number;
+    maxLossRubles: number | null;
+    overLossLimitRubles: number;
+    immediateLines: number;
+    readyLines: number;
+  };
 }
 
 // ---------- story (/api/story) ----------
@@ -570,6 +735,8 @@ export interface SyncResponse {
   quests: number;
   fleaSales: number;
   raidsEnded: number;
+  /** events observed on a quarantined session plane (KORD seasonal / unknown mode) and suppressed */
+  quarantined?: number;
 }
 
 /** GET /api/environment/hardware — detected specs + hardware-dependent perf advice. */
@@ -650,6 +817,158 @@ export interface SourceInfo {
 export type ConnectorsResponse = ConnectorInfo[] | { connectors?: ConnectorInfo[] };
 /** Tolerant — normalized via readSourceStatuses(). */
 export type SourceStatusResponse = SourceStatusRow[] | { sources?: SourceStatusRow[] };
+
+export interface ProgressDifference {
+  kind: "task" | "objective";
+  id: string;
+  local: { complete: boolean; failed?: boolean; count?: number };
+  upstream: { complete: boolean; failed?: boolean; count?: number };
+}
+
+export interface CoachSource {
+  id: "plan" | "preparation" | "foresight" | "progression" | "ledger";
+  endpoint: string;
+}
+
+export interface CoachBriefingResponse {
+  briefing: string;
+  generatedBy: "model" | "deterministic";
+  truncated: boolean;
+  modelError?: string;
+  sources: CoachSource[];
+  evidence: {
+    kind: "briefing";
+    raidIndex: number;
+    map: string;
+    tasks: { name: string; reasons: string[] }[];
+    preparation: { name: string; count: number; route: string; ready: boolean }[];
+    warnings: string[];
+    economy: { requiredSpendRubles: number; budgetRemainingRubles: number | null; replacementExposureRubles: number };
+    progressionObservedAt: string | null;
+    planHash: string | null;
+  };
+}
+
+export interface CoachDebriefResponse {
+  debrief: string;
+  generatedBy: "model" | "deterministic";
+  truncated: boolean;
+  modelError?: string;
+  sources: CoachSource[];
+  evidence: {
+    kind: "debrief";
+    raid: { id: number; map: string; outcome: string; durationSec: number | null; endedAt: string | null; evidence: Record<string, unknown> };
+    planned: { hash: string; map: string; tasks: string[] } | null;
+    review: { raidXp: number | null; objectivesAdvanced: string[]; notes: string | null; tags: string[] } | null;
+    progressionObservedAt: string | null;
+    next: { map: string; tasks: string[]; preparation: string[] } | null;
+  };
+}
+
+export interface RaidAnnotation {
+  raidXp: number | null;
+  notes: string | null;
+  tags: string[];
+  objectivesAdvanced: string[];
+  updatedAt: string;
+}
+
+export interface RaidObservation {
+  id: number;
+  sid: string | null;
+  map: string | null;
+  mode: string | null;
+  queuedAt: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  queueSec: number | null;
+  durationSec: number | null;
+  outcome: "survived" | "died" | "unknown";
+  source: "live" | "backfill";
+  version: string | null;
+  schemaVersion: 1;
+  evidence: {
+    positions: number;
+    questEvents: number;
+    perfSamples: number;
+    connectorReadings: number;
+    raidPulses: number;
+  };
+  annotation: RaidAnnotation | null;
+  plan: {
+    hash: string;
+    capturedAt: string;
+    map: string;
+    tasks: {
+      taskId: string;
+      name: string;
+      targets: { objectiveId: string; description: string; current: number; target: number }[];
+    }[];
+  } | null;
+}
+
+export interface LedgerCoverage {
+  raids: number;
+  completedRaids: number;
+  incompleteRaids: number;
+  recent7d: number;
+  decidedOutcomes: number;
+  annotated: number;
+  reviewBacklog: number;
+  withCompleteLifecycle: number;
+  withQuestEvidence: number;
+  withPositions: number;
+  withPerformance: number;
+  outcomeCoverage: number;
+  annotationCoverage: number;
+}
+
+export interface LedgerResponse {
+  schemaVersion: 1;
+  coverage: LedgerCoverage;
+  observations: RaidObservation[];
+  tags: string[];
+}
+
+export interface ProgressionStatus {
+  configured: boolean;
+  schedulerRunning: boolean;
+  syncMinutes: number;
+  lastAttemptAt: string | null;
+  lastError: string | null;
+  reconciliation: {
+    source: "tarkovtracker";
+    authority: "upstream";
+    writeOwner: "tarkovmonitor";
+    observedAt: string;
+    fromCache: boolean;
+    applied: {
+      tasks: number;
+      objectives: number;
+      hideout: number;
+      traders: number;
+      level: boolean;
+      faction: boolean;
+    };
+    differences: {
+      total: number;
+      shown: ProgressDifference[];
+      truncated: boolean;
+    };
+  } | null;
+}
+
+export interface TarkovTrackerSyncResponse {
+  ok: boolean;
+  changed?: boolean;
+  fromCache?: boolean;
+  applied?: {
+    tasks: number;
+    objectives: number;
+    level: boolean;
+  };
+  reconciliation?: NonNullable<ProgressionStatus["reconciliation"]>;
+}
 
 // ---------- §3 / §5.3 WS events ----------
 

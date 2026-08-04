@@ -52,6 +52,8 @@ export interface AcquisitionItem {
   name: string;
   count: number;
   fir: boolean;
+  /** One copy can satisfy multiple planned objectives (keys/equipment). */
+  reusable: boolean;
   forTasks: { id: string; name: string }[];
   route: AcquisitionRoute;
   alternatives: AcquisitionRoute[];
@@ -101,6 +103,10 @@ interface ItemObjectiveShape {
   foundInRaid?: boolean | undefined;
   maps?: string[] | undefined;
   zones?: { map?: string | undefined }[] | undefined;
+  requiredKeys?: string[][] | undefined;
+  markerItem?: string | undefined;
+  usingWeapon?: string[] | undefined;
+  wearing?: (string | { id: string })[][] | undefined;
 }
 
 interface Need {
@@ -110,8 +116,49 @@ interface Need {
   forTasks: Map<string, string>; // id -> name
   /** earliest raid (1-based) whose batch needs this item */
   neededByRaid: number;
+  longTerm: boolean;
+  tags: Set<string>;
+  reusable: boolean;
   /** maps where the item can be found/planted, from objective zones/maps + task map */
   hintMaps: Set<string>;
+}
+
+interface NeedInput {
+  itemId: string;
+  count: number;
+  fir: boolean;
+  taskId: string;
+  taskName: string;
+  raidIndex: number;
+  longTerm: boolean;
+  tag?: string;
+  reusable?: boolean;
+}
+
+function mergeNeed(needs: Map<string, Need>, input: NeedInput): Need {
+  const key = `${input.itemId}|${input.fir ? 1 : 0}`;
+  const need =
+    needs.get(key) ??
+    needs
+      .set(key, {
+        itemId: input.itemId,
+        count: 0,
+        fir: input.fir,
+        forTasks: new Map(),
+        neededByRaid: input.raidIndex,
+        longTerm: input.longTerm,
+        tags: new Set(),
+        reusable: input.reusable ?? false,
+        hintMaps: new Set(),
+      })
+      .get(key)!;
+  need.count = input.reusable ? Math.max(need.count, input.count) : need.count + input.count;
+  need.reusable = need.reusable || Boolean(input.reusable);
+  need.forTasks.set(input.taskId, input.taskName);
+  need.neededByRaid = Math.min(need.neededByRaid, input.raidIndex);
+  need.longTerm = need.longTerm && input.longTerm;
+  if (input.tag) need.tags.add(input.tag);
+  return need;
 }
 
 const NEED_OBJECTIVE_TYPES = new Set(["giveItem", "plantItem", "findItem"]);
@@ -127,6 +174,10 @@ function referencePrice(market: Market, itemId: string): number {
   return item.fleaAvg24h ?? item.fleaLastLow ?? trader ?? item.basePrice;
 }
 
+function equipmentId(item: string | { id: string }): string {
+  return typeof item === "string" ? item : item.id;
+}
+
 function collectNeeds(
   graph: TaskGraph,
   market: Market,
@@ -135,14 +186,15 @@ function collectNeeds(
   includeOptional: boolean,
 ): Map<string, Need> {
   // task id -> raid index that batches it; free tasks are needed before raid 1
-  const taskRaid = new Map<string, number>();
-  for (const free of plan.freeTasksCompleted) taskRaid.set(free.id, 1);
+  const taskRaid = new Map<string, { raid: number; longTerm: boolean }>();
+  for (const free of plan.freeTasksCompleted) taskRaid.set(free.id, { raid: 1, longTerm: true });
   for (const raid of plan.raids.slice(0, raidCount)) {
-    for (const t of raid.tasks) taskRaid.set(t.id, raid.index);
+    for (const t of raid.tasks) taskRaid.set(t.id, { raid: raid.index, longTerm: false });
   }
 
   const needs = new Map<string, Need>();
-  for (const [taskId, raidIndex] of taskRaid) {
+  for (const [taskId, placement] of taskRaid) {
+    const raidIndex = placement.raid;
     const task = graph.tasks[taskId];
     if (!task) continue;
     const objectives = task.objectives as unknown as ItemObjectiveShape[];
@@ -151,8 +203,81 @@ function collectNeeds(
     );
 
     for (const o of objectives) {
-      if (!NEED_OBJECTIVE_TYPES.has(o.type)) continue;
+      // an excluded optional objective must not demand equipment/keys/markers either
       if (o.optional && !includeOptional) continue;
+      if (o.usingWeapon?.length) {
+        const itemId = [...o.usingWeapon].sort(
+          (a, b) => referencePrice(market, a) - referencePrice(market, b),
+        )[0];
+        if (itemId) {
+          const weaponNeed = mergeNeed(needs, {
+            itemId,
+            count: 1,
+            fir: false,
+            taskId,
+            taskName: task.name,
+            raidIndex,
+            longTerm: placement.longTerm,
+            tag: "required-equipment",
+            reusable: true,
+          });
+          if (task.map) weaponNeed.hintMaps.add(task.map);
+        }
+      }
+      if (o.wearing?.length) {
+        const combination = [...o.wearing].sort(
+          (a, b) =>
+            a.reduce((sum, item) => sum + referencePrice(market, equipmentId(item)), 0) -
+            b.reduce((sum, item) => sum + referencePrice(market, equipmentId(item)), 0),
+        )[0];
+        for (const item of combination ?? []) {
+          const itemId = equipmentId(item);
+          const equipmentNeed = mergeNeed(needs, {
+            itemId,
+            count: 1,
+            fir: false,
+            taskId,
+            taskName: task.name,
+            raidIndex,
+            longTerm: placement.longTerm,
+            tag: "required-equipment",
+            reusable: true,
+          });
+          if (task.map) equipmentNeed.hintMaps.add(task.map);
+        }
+      }
+      for (const alternatives of o.requiredKeys ?? []) {
+        const itemId = [...alternatives].sort(
+          (a, b) => referencePrice(market, a) - referencePrice(market, b),
+        )[0];
+        if (!itemId) continue;
+        const keyNeed = mergeNeed(needs, {
+          itemId,
+          count: 1,
+          fir: false,
+          taskId,
+          taskName: task.name,
+          raidIndex,
+          longTerm: placement.longTerm,
+          tag: "required-key",
+          reusable: true,
+        });
+        if (task.map) keyNeed.hintMaps.add(task.map);
+      }
+      if (o.markerItem) {
+        const markerNeed = mergeNeed(needs, {
+          itemId: o.markerItem,
+          count: o.count ?? 1,
+          fir: false,
+          taskId,
+          taskName: task.name,
+          raidIndex,
+          longTerm: placement.longTerm,
+          tag: "required-marker",
+        });
+        if (task.map) markerNeed.hintMaps.add(task.map);
+      }
+      if (!NEED_OBJECTIVE_TYPES.has(o.type)) continue;
       const candidates = o.items ?? [];
       if (candidates.length === 0) continue;
       // findItem that pairs with a giveItem in the same task is the same items
@@ -162,16 +287,15 @@ function collectNeeds(
       const itemId = [...candidates].sort((a, b) => referencePrice(market, a) - referencePrice(market, b))[0]!;
       const fir = Boolean(o.foundInRaid);
       const count = o.count ?? 1;
-      const key = `${itemId}|${fir ? 1 : 0}`;
-
-      const need =
-        needs.get(key) ??
-        needs
-          .set(key, { itemId, count: 0, fir, forTasks: new Map(), neededByRaid: raidIndex, hintMaps: new Set() })
-          .get(key)!;
-      need.count += count;
-      need.forTasks.set(taskId, task.name);
-      need.neededByRaid = Math.min(need.neededByRaid, raidIndex);
+      const need = mergeNeed(needs, {
+        itemId,
+        count,
+        fir,
+        taskId,
+        taskName: task.name,
+        raidIndex,
+        longTerm: placement.longTerm,
+      });
       if (task.map) need.hintMaps.add(task.map);
       for (const m of o.maps ?? []) need.hintMaps.add(m);
       for (const z of o.zones ?? []) if (z.map) need.hintMaps.add(z.map);
@@ -399,15 +523,17 @@ function enumerateRoutes(
   // --- find-in-raid (always constructible) ---
   const consideredRaids = plan.raids.slice(0, raidCount);
   const matched = consideredRaids.find((r) => need.hintMaps.has(r.map));
-  const target = matched ?? consideredRaids[0];
+  const target = need.longTerm ? undefined : matched ?? consideredRaids[0];
   const raidIndex = target?.index ?? 1;
   const where = target ? (target.map === "any" ? "any map" : mapName(target.map)) : "next raid";
   const findInRaid: RatedRoute = {
     feasible: true,
     route: {
       kind: "find-in-raid",
-      detail: `Find in raid ${raidIndex} (${where})${matched ? " — map matches a known find location" : ""}`,
-      raidIndex,
+      detail: need.longTerm
+        ? "Keep when found — long-term hand-in, not required for the next queue"
+        : `Find in raid ${raidIndex} (${where})${matched ? " — map matches a known find location" : ""}`,
+      ...(need.longTerm ? {} : { raidIndex }),
     },
   };
 
@@ -432,7 +558,10 @@ export function buildAcquisitionPlan(
   const items: AcquisitionItem[] = [];
   for (const need of needs.values()) {
     const { routes, findInRaid } = enumerateRoutes(market, state, completed, need, plan, raidCount, fullOpts);
-    const reasons: string[] = [`needed-by:raid-${need.neededByRaid}`];
+    const reasons: string[] = [
+      need.longTerm ? "long-term:free-task" : `needed-by:raid-${need.neededByRaid}`,
+      ...need.tags,
+    ];
 
     let primary: AcquisitionRoute;
     let alternatives: AcquisitionRoute[];
@@ -478,6 +607,7 @@ export function buildAcquisitionPlan(
       name: market.itemName(need.itemId),
       count: need.count,
       fir: need.fir,
+      reusable: need.reusable,
       forTasks: [...need.forTasks].map(([id, name]) => ({ id, name })),
       route: primary,
       alternatives,
@@ -487,7 +617,9 @@ export function buildAcquisitionPlan(
 
   // stable, glanceable ordering: by needing raid, then cost desc, then name
   const neededBy = (it: AcquisitionItem): number =>
-    Number(/needed-by:raid-(\d+)/.exec(it.reasons[0] ?? "")?.[1] ?? 1);
+    it.reasons.includes("long-term:free-task")
+      ? Number.MAX_SAFE_INTEGER
+      : Number(/needed-by:raid-(\d+)/.exec(it.reasons[0] ?? "")?.[1] ?? 1);
   items.sort(
     (a, b) =>
       neededBy(a) - neededBy(b) ||
@@ -500,7 +632,7 @@ export function buildAcquisitionPlan(
   // crafts ordered so outputs are ready before the raid that needs them:
   // earlier raids first; within a raid, longest crafts start first
   const craftSchedule = items
-    .filter((it) => it.route.kind === "craft")
+    .filter((it) => it.route.kind === "craft" && !it.reasons.includes("long-term:free-task"))
     .map((it) => ({
       itemId: it.itemId,
       station: it.route.craftStation ?? "unknown",

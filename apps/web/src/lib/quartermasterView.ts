@@ -4,8 +4,7 @@
  */
 
 import type { AcquisitionItem, AcquisitionPlan, RouteKind } from "../api/types";
-
-export const ROUTE_ORDER: RouteKind[] = ["flea", "trader", "barter", "craft", "find-in-raid"];
+import { neededByRaid } from "./planView";
 
 export const ROUTE_LABELS: Record<RouteKind, string> = {
   flea: "Buy — flea market",
@@ -14,16 +13,6 @@ export const ROUTE_LABELS: Record<RouteKind, string> = {
   craft: "Craft",
   "find-in-raid": "Find in raid",
 };
-
-export interface RouteGroup {
-  kind: RouteKind;
-  label: string;
-  items: AcquisitionItem[];
-  /** sum of route.totalCost over the group (0 for FIR) */
-  totalRubles: number;
-  /** total unit count across items */
-  unitCount: number;
-}
 
 export interface QuartermasterTotals {
   totalRubles: number;
@@ -34,36 +23,45 @@ export interface QuartermasterTotals {
   raids: number;
 }
 
-/** Group items by primary route kind, in fixed display order; empty groups dropped. */
-export function groupByRoute(plan: AcquisitionPlan | null | undefined): RouteGroup[] {
+export interface PreparationLane {
+  raid: number;
+  acquire: AcquisitionItem[];
+  find: AcquisitionItem[];
+  totalRubles: number;
+}
+
+export function buildPreparationLanes(
+  plan: AcquisitionPlan | null | undefined,
+): PreparationLane[] {
   if (!plan) return [];
-  const buckets = new Map<RouteKind, AcquisitionItem[]>();
+  const lanes = Array.from({ length: plan.raids }, (_, index) => ({
+    raid: index + 1,
+    acquire: [] as AcquisitionItem[],
+    find: [] as AcquisitionItem[],
+    totalRubles: 0,
+  }));
   for (const item of plan.items) {
-    const kind = item.route.kind;
-    const bucket = buckets.get(kind) ?? [];
-    bucket.push(item);
-    buckets.set(kind, bucket);
+    if (item.reasons.includes("long-term:free-task")) continue;
+    const lane = lanes[Math.min(plan.raids, neededByRaid(item)) - 1];
+    if (!lane) continue;
+    if (item.route.kind === "find-in-raid") lane.find.push(item);
+    else lane.acquire.push(item);
+    lane.totalRubles += item.remainingCostRubles ?? item.route.totalCost ?? 0;
   }
-  const groups: RouteGroup[] = [];
-  for (const kind of ROUTE_ORDER) {
-    const items = buckets.get(kind);
-    if (!items || items.length === 0) continue;
-    groups.push({
-      kind,
-      label: ROUTE_LABELS[kind],
-      items,
-      totalRubles: items.reduce((s, it) => s + (it.route.totalCost ?? 0), 0),
-      unitCount: items.reduce((s, it) => s + it.count, 0),
-    });
-  }
-  return groups;
+  return lanes.filter((lane) => lane.acquire.length > 0 || lane.find.length > 0);
+}
+
+export function longTermItems(
+  plan: AcquisitionPlan | null | undefined,
+): AcquisitionItem[] {
+  return plan?.items.filter((item) => item.reasons.includes("long-term:free-task")) ?? [];
 }
 
 /** Header totals for the whole acquisition plan. */
 export function planTotals(plan: AcquisitionPlan | null | undefined): QuartermasterTotals {
   if (!plan) return { totalRubles: 0, itemLines: 0, units: 0, firLines: 0, craftLines: 0, raids: 0 };
   return {
-    totalRubles: plan.totalRubles,
+    totalRubles: plan.economy?.requiredSpendRubles ?? plan.totalRubles,
     itemLines: plan.items.length,
     units: plan.items.reduce((s, it) => s + it.count, 0),
     firLines: plan.items.filter((it) => it.fir).length,
@@ -83,6 +81,22 @@ export function explainReasons(item: AcquisitionItem): string[] {
     }
     if (reason === "fir-required") {
       out.push("Must be Found in Raid — purchases don't count");
+      continue;
+    }
+    if (reason === "long-term:free-task") {
+      out.push("Long-term hand-in — keep it when found, but it does not block the next raid");
+      continue;
+    }
+    if (reason === "required-key") {
+      out.push("Required key for a planned objective");
+      continue;
+    }
+    if (reason === "required-marker") {
+      out.push("Required marker for a planned objective");
+      continue;
+    }
+    if (reason === "required-equipment") {
+      out.push("Required weapon or worn equipment for a planned objective");
       continue;
     }
     if (reason === "route:find-in-raid:fir-required") continue; // covered above

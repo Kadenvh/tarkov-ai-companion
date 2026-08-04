@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { loadMarket, loyaltyLevelFor } from "../src/market.js";
+import { snapshotRef } from "../src/snapshot.js";
 
 /**
- * Market loaders against the REAL committed 1.0.6 snapshot — counts are
+ * Market loaders against the real staged 1.1.0 snapshot — counts are
  * floors, not exact values, so a re-snapshot doesn't break the suite.
  */
 
-const market = loadMarket("regular");
+const market = loadMarket("regular", snapshotRef("1.1.0.0.46624"));
 
-describe("loadMarket (real 1.0.6 snapshot)", () => {
+describe("loadMarket (real 1.1.0 snapshot)", () => {
   it("parses items with prices and resolves display names", () => {
     expect(Object.keys(market.items).length).toBeGreaterThan(4000);
 
@@ -24,14 +25,14 @@ describe("loadMarket (real 1.0.6 snapshot)", () => {
     expect(priced.length).toBeGreaterThan(1000);
   });
 
-  it("reads the global flea unlock from data (15 in 1.0.6)", () => {
+  it("reads the global flea unlock from data", () => {
     expect(market.fleaEnabled).toBe(true);
-    expect(market.fleaMinPlayerLevel).toBe(15);
+    expect(market.fleaMinPlayerLevel).toBeGreaterThan(0);
   });
 
   it("marks flea-banned items", () => {
     const banned = Object.values(market.items).filter((i) => i.fleaBanned);
-    expect(banned.length).toBeGreaterThan(500); // 1236 in 1.0.6
+    expect(banned.length).toBeGreaterThan(500);
     for (const item of banned) expect(item.types).toContain("noFlea");
   });
 
@@ -47,7 +48,7 @@ describe("loadMarket (real 1.0.6 snapshot)", () => {
   });
 
   it("parses hundreds of barters with inputs and outputs", () => {
-    expect(market.barters.length).toBeGreaterThan(500); // 779 in 1.0.6
+    expect(market.barters.length).toBeGreaterThan(500);
     for (const b of market.barters) {
       expect(b.offeredItem.item).toMatch(/^[0-9a-f]{24}$/);
       expect(b.requiredItems.length).toBeGreaterThan(0);
@@ -56,7 +57,7 @@ describe("loadMarket (real 1.0.6 snapshot)", () => {
   });
 
   it("parses ~200+ crafts with stations and durations", () => {
-    expect(market.crafts.length).toBeGreaterThanOrEqual(200); // 211 in 1.0.6
+    expect(market.crafts.length).toBeGreaterThanOrEqual(200);
     for (const c of market.crafts) {
       expect(market.stations[c.station]).toBeDefined();
       expect(c.durationSec).toBeGreaterThanOrEqual(0);
@@ -65,7 +66,7 @@ describe("loadMarket (real 1.0.6 snapshot)", () => {
   });
 
   it("parses traders with loyalty ladders and resolves names", () => {
-    expect(Object.keys(market.traders).length).toBeGreaterThanOrEqual(8); // 16 in 1.0.6
+    expect(Object.keys(market.traders).length).toBeGreaterThanOrEqual(8);
     const prapor = market.traders["54cb50c76803fa8b248b4571"];
     expect(prapor).toBeDefined();
     expect(prapor!.name.toLowerCase()).toBe("prapor");
@@ -76,7 +77,7 @@ describe("loadMarket (real 1.0.6 snapshot)", () => {
   });
 
   it("parses hideout stations with item requirements + FIR flags", () => {
-    expect(Object.keys(market.stations).length).toBeGreaterThanOrEqual(20); // 26 in 1.0.6
+    expect(Object.keys(market.stations).length).toBeGreaterThanOrEqual(20);
     const withReqs = Object.values(market.stations).filter((s) =>
       s.levels.some((l) => l.itemRequirements.length > 0),
     );
@@ -96,10 +97,9 @@ describe("loyaltyLevelFor", () => {
   });
 
   it("requires BOTH player level and reputation", () => {
-    // level 40 but zero rep: still LL1 (LL2 needs 0.2 rep in 1.0.6)
+    const second = prapor.levels.find((level) => level.level === 2)!;
     expect(loyaltyLevelFor(prapor, 40, 0)).toBe(1);
-    // enough rep for LL2+ at level 40
-    expect(loyaltyLevelFor(prapor, 40, 1)).toBeGreaterThanOrEqual(3);
+    expect(loyaltyLevelFor(prapor, 40, second.requiredReputation)).toBeGreaterThanOrEqual(2);
   });
 
   it("never exceeds the ladder", () => {

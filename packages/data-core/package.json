@@ -9,6 +9,7 @@
   },
   "scripts": {
     "snapshot": "tsx src/cli/snapshot.ts",
+    "snapshot:activate": "tsx src/cli/activate-snapshot.ts",
     "diff": "tsx src/cli/diff.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

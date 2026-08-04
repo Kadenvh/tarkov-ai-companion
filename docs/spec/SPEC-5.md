@@ -22,10 +22,10 @@ Insights does **not** import `@tac/state-engine` (they build in parallel). The c
 | 5.6 | `fingerprint.ts` — documented feature vector + per-feature explanations, deterministic | ✅ |
 | 5.7 | Small-n honesty: every metric carries `n`, `lowConfidence` (n<5), and `excluded` counts | ✅ |
 | 5.8 | Package README documenting every metric + caveats | ✅ |
-| 5.9 | Service surfacing (`GET /api/insights/raids`, `/api/insights/economy` per CONTRACTS §5.4) + web Insights view | ⏳ apps wave |
+| 5.9 | Service surfacing (`GET /api/insights/*` per CONTRACTS §5.4) + unified Raid Workspace analytics | ✅ live |
 
 ## Acceptance (met)
-- **31/31 tests green**; `tsc --noEmit` clean under strict + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`.
+- **51/51 tests green**; `tsc --noEmit` clean under strict + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`.
 - Fixture DB (24 synthetic raids across 4 maps / 3 start hours / 6 sessions / 6 days, 4 flea sales, 36 quest events) built by executing the CONTRACTS §4 DDL verbatim; **every expectation hand-computed** and documented in a table inside `test/fixtures/build.ts`.
 - Session-grouping edge cases proven: single raid = one session; gap of **exactly** the 90-min threshold stays in the same session, 91 min splits; missing `started_at` falls back to `queued_at`; empty journal yields an empty-but-well-formed rhythm.
 - Fingerprint: byte-identical JSON across repeated calls (determinism), sorted keys, and a test asserting `Object.keys(explanations) === Object.keys(features)` (explanation coverage).

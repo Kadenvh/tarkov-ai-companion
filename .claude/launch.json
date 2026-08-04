@@ -3,14 +3,14 @@
   "configurations": [
     {
       "name": "service",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@tac/service", "start"],
+      "runtimeExecutable": "corepack",
+      "runtimeArgs": ["pnpm", "--filter", "@tac/service", "start"],
       "port": 3141
     },
     {
       "name": "agent",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@tac/agent", "start"],
+      "runtimeExecutable": "corepack",
+      "runtimeArgs": ["pnpm", "--filter", "@tac/agent", "start"],
       "port": 3142
     }
   ]

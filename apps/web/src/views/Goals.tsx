@@ -1,7 +1,6 @@
 /**
  * Goals dashboard (M5.3) — goal picker (kappa / lightkeeper / level N / custom
- * tasks), planner weights editor (map aversion sliders incl. the "hate
- * Lighthouse" preset + horizon), Kappa/LK progress bars, and the story tracker.
+ * tasks), planner-rationale summary, Kappa/LK progress bars, and story tracker.
  *
  * POSTs the CONTRACTS §5.2 body { goals, weights }. Custom-task search tries
  * the optional GET /api/graph/tasks?q= extension (documented in SPEC-7) and
@@ -11,33 +10,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../store";
 import { readGraphSummary } from "../lib/normalize";
-import { MAP_REGISTRY } from "../lib/maps";
 import { Empty, ProgressBar } from "../components/common";
 import { StoryTracker } from "./StoryTracker";
-import type { Goal, GraphSummaryResponse, PlannerWeights } from "../api/types";
-
-const DEFAULT_WEIGHTS: PlannerWeights = { task: 1, xp: 0.15, criticality: 0.4, mapCost: {} };
+import type { Goal, GraphSummaryResponse } from "../api/types";
 
 interface TaskHit {
   id: string;
   name: string;
 }
-
-/** Sliders cover the persistent maps players actually weight. */
-const WEIGHT_MAPS = MAP_REGISTRY.filter((m) =>
-  [
-    "factory",
-    "customs",
-    "woods",
-    "lighthouse",
-    "shoreline",
-    "reserve",
-    "interchange",
-    "streets-of-tarkov",
-    "the-lab",
-    "ground-zero",
-  ].includes(m.normalizedName),
-);
 
 function goalKey(goal: Goal): string {
   switch (goal.type) {
@@ -57,14 +37,12 @@ export function GoalsView(): ReactNode {
 
   // ---------- editable local copy ----------
   const [draftGoals, setDraftGoals] = useState<Goal[]>([]);
-  const [draftWeights, setDraftWeights] = useState<PlannerWeights>(DEFAULT_WEIGHTS);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (goals && !dirty) {
       setDraftGoals(goals.goals ?? []);
-      setDraftWeights(goals.weights ?? DEFAULT_WEIGHTS);
     }
   }, [goals, dirty]);
 
@@ -95,22 +73,10 @@ export function GoalsView(): ReactNode {
     });
   };
 
-  const setMapCost = (key: string, cost: number): void => {
-    setDirty(true);
-    setDraftWeights((prev) => {
-      const mapCost = { ...prev.mapCost };
-      if (cost === 1) delete mapCost[key];
-      else mapCost[key] = cost;
-      return { ...prev, mapCost };
-    });
-  };
-
-  const hateLighthouse = (): void => setMapCost("lighthouse", 4);
-
   const save = async (): Promise<void> => {
     setSaving(true);
     try {
-      await api.post("/api/goals", { goals: draftGoals, weights: draftWeights });
+      await api.post("/api/goals", { goals: draftGoals });
       setDirty(false);
       pushToast("info", "Goals saved — replanning.");
       await Promise.all([refreshGoals(), refreshPlan()]);
@@ -331,7 +297,7 @@ export function GoalsView(): ReactNode {
 
           <div className="controls-row" style={{ marginTop: 16 }}>
             <button className="primary" disabled={!dirty || saving} onClick={() => void save()}>
-              {saving ? "Saving…" : dirty ? "Save goals + weights" : "Saved"}
+              {saving ? "Saving…" : dirty ? "Save goals" : "Saved"}
             </button>
             <span className="sub" style={{ margin: 0 }}>
               {draftGoals.length === 0 ? "No goals set — plan will be empty." : goalsSummary(draftGoals)}
@@ -340,29 +306,14 @@ export function GoalsView(): ReactNode {
         </div>
 
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Map weights</h3>
-          <p className="sub">
-            &gt;1 = avoid, &lt;1 = prefer.{" "}
-            <button onClick={hateLighthouse}>Hate Lighthouse</button>
-          </p>
-          {WEIGHT_MAPS.map((map) => {
-            const cost =
-              draftWeights.mapCost[map.normalizedName] ?? draftWeights.mapCost[map.id] ?? 1;
-            return (
-              <div key={map.id} className="slider-row">
-                <span>{map.name}</span>
-                <input
-                  type="range"
-                  min={0.25}
-                  max={4}
-                  step={0.25}
-                  value={cost}
-                  onChange={(e) => setMapCost(map.normalizedName, Number(e.target.value))}
-                />
-                <span className="val">×{cost.toFixed(2)}</span>
-              </div>
-            );
-          })}
+          <h3 style={{ marginTop: 0 }}>How raids are ranked</h3>
+          <p className="sub">Maps are consequences of valuable active work—not preferences.</p>
+          <ul className="objective-list">
+            <li><span className="tick">◆</span><span><strong>Compatible objectives</strong><div className="note">Only tasks valid on that map, plus true any-location progress.</div></span></li>
+            <li><span className="tick">↗</span><span><strong>Downstream unlocks</strong><div className="note">Tasks that open more goal-required work are worth more.</div></span></li>
+            <li><span className="tick">◎</span><span><strong>Goal requirements</strong><div className="note">Kappa, Lightkeeper, branching, level gates, and irreversible choices remain visible.</div></span></li>
+            <li><span className="tick">≈</span><span><strong>Feasibility</strong><div className="note">Remaining counts, constraints, preparation, and reviewed personal effort qualify the recommendation.</div></span></li>
+          </ul>
         </div>
 
         <div className="card">
@@ -403,15 +354,15 @@ export function GoalsView(): ReactNode {
 }
 
 /**
- * M2.7 sync card — paste a tarkovtracker.org token (Settings → API token) to
- * import progress once and enable the debounced background mirror. The token
+ * Paste a tarkovtracker.org token (Settings → API token) to import progress and
+ * enable the scheduled read feed. The token
  * is stored server-side in data/local/config.json, never in the browser.
  */
 function TrackerSyncCard(): ReactNode {
   const { api, health, refreshAll, pushToast } = useApp();
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
-  const sync = health?.trackerSync ?? null;
+  const sync = health?.progression;
 
   const importToken = async (): Promise<void> => {
     if (!token.trim() || busy) return;
@@ -421,7 +372,7 @@ function TrackerSyncCard(): ReactNode {
         "/api/state/import/tarkovtracker",
         { token: token.trim() },
       );
-      pushToast("info", `TarkovTracker imported (${res.tasks} tasks) — background sync is on.`);
+      pushToast("info", `TarkovTracker imported (${res.tasks} tasks) — scheduled reads are on.`);
       setToken("");
       await refreshAll();
     } catch {
@@ -433,15 +384,11 @@ function TrackerSyncCard(): ReactNode {
 
   return (
     <div className="card">
-      {sync ? (
+      {sync?.configured ? (
         <div className="kv">
           <span className="k">Status</span>
-          <span>
-            {sync.enabled
-              ? `syncing (queued: ${sync.queued})`
-              : `paused — ${sync.disabledReason ?? sync.lastError ?? "unknown"}`}
-          </span>
-          {sync.lastError && sync.enabled ? (
+          <span>{sync.schedulerRunning ? "scheduled read feed" : "connected · manual refresh"}</span>
+          {sync.lastError ? (
             <>
               <span className="k">Last error</span>
               <span>{sync.lastError}</span>
@@ -451,20 +398,20 @@ function TrackerSyncCard(): ReactNode {
       ) : (
         <p className="sub" style={{ marginTop: 0 }}>
           Not connected. Paste your token from tarkovtracker.org → Settings → API token (use the
-          one matching this profile&apos;s mode, PVP_/PVE_) to import progress and mirror local
-          completions back — this also lights up tarkov.dev and RatScanner interop for free.
+          one matching this profile&apos;s mode, PVP_/PVE_) to read progress maintained by
+          TarkovMonitor. The Companion never writes tracker progress.
         </p>
       )}
       <div className="row" style={{ marginTop: 8 }}>
         <input
           type="password"
-          placeholder={sync ? "replace token…" : "PVP_…"}
+          placeholder={sync?.configured ? "replace token…" : "PVP_…"}
           value={token}
           onChange={(e) => setToken(e.target.value)}
           style={{ flex: 1 }}
         />
         <button onClick={() => void importToken()} disabled={busy || !token.trim()}>
-          {busy ? "Importing…" : sync ? "Replace & re-import" : "Import & enable sync"}
+          {busy ? "Importing…" : sync?.configured ? "Replace & re-import" : "Import & enable reads"}
         </button>
       </div>
     </div>

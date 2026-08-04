@@ -1,4 +1,13 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import {
+  annotateRaid,
+  ledgerCoverage,
+  listRaidObservations,
+  listRaids,
+  reviewRaid,
+  setRaidOutcome,
+} from "@tac/state-engine";
 import {
   survivalByMap,
   survivalByHour,
@@ -15,6 +24,7 @@ import {
   recentHighlights,
 } from "@tac/insights";
 import type { ServiceRuntime } from "../runtime.js";
+import { resolveMapId } from "../map-identity.js";
 
 /**
  * CONTRACTS §5.4 — insights routes (M7), plus the documented fingerprint
@@ -22,6 +32,102 @@ import type { ServiceRuntime } from "../runtime.js";
  */
 
 export function registerInsightsRoutes(app: FastifyInstance, rt: ServiceRuntime): void {
+  const annotation = z.object({
+    raidXp: z.number().int().min(0).max(10_000_000).nullable().default(null),
+    notes: z.string().trim().max(1000).nullable().default(null),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+    objectivesAdvanced: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+  });
+
+  const activePulseSession = () => {
+    const lifecycle = rt.store.latestRaidLifecycle();
+    if (!lifecycle || lifecycle.event !== "raid.started") return null;
+    const { sid, ts } = lifecycle.payload;
+    return { sessionKey: sid ?? `start:${ts}`, sid, startedAt: Date.parse(ts) };
+  };
+
+  app.get("/api/raid/pulse", async () => {
+    const session = activePulseSession();
+    return session
+      ? { active: true, samples: rt.store.listRaidPulses(session.sessionKey) }
+      : { active: false, samples: [] };
+  });
+
+  app.post("/api/raid/pulse", async (req, reply) => {
+    const body = z.object({ score: z.number().int().min(1).max(5) }).safeParse(req.body);
+    if (!body.success) return reply.status(400).send({ error: "score must be an integer from 1 to 5" });
+    const session = activePulseSession();
+    if (!session) return reply.status(409).send({ error: "no raid is currently active" });
+    const elapsedSec = Math.max(0, Math.round((Date.now() - session.startedAt) / 1000));
+    const sample = rt.store.recordRaidPulse({ ...session, score: body.data.score, elapsedSec });
+    return { ok: true, sample, samples: rt.store.listRaidPulses(session.sessionKey) };
+  });
+
+  app.get("/api/ledger", async (req) => {
+    const parsed = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100) }).safeParse(req.query);
+    const limit = parsed.success ? parsed.data.limit : 100;
+    const world = rt.world();
+    const observations = listRaidObservations(rt.store.db, { limit }).map((raid) => {
+      const mapId = resolveMapId(world, raid.map);
+      return {
+        ...raid,
+        plan: raid.plan ? {
+          ...raid.plan,
+          tasks: raid.plan.tasks.map((plannedTask) => {
+          const task = world.graph.tasks[plannedTask.taskId];
+            return {
+              ...plannedTask,
+              targets: plannedTask.targets.filter((target) => {
+                const objective = task?.objectives.find((candidate) => candidate.id === target.objectiveId);
+                return !objective?.maps?.length || !mapId || objective.maps.includes(mapId);
+              }),
+            };
+          }),
+        } : null,
+      };
+    });
+    return {
+      schemaVersion: 1,
+      coverage: ledgerCoverage(rt.store.db),
+      observations,
+      tags: [...new Set(observations.flatMap((raid) => raid.annotation?.tags ?? []))].sort(),
+    };
+  });
+
+  app.put("/api/ledger/:raidId/annotation", async (req, reply) => {
+    const params = z.object({ raidId: z.coerce.number().int().positive() }).safeParse(req.params);
+    const body = annotation.safeParse(req.body);
+    if (!params.success || !body.success) return reply.status(400).send({ error: "invalid raid annotation" });
+    const observation = annotateRaid(rt.store.db, params.data.raidId, body.data);
+    if (!observation) return reply.status(404).send({ error: "raid not found" });
+    rt.store.events.emit("state.changed", { reason: "raid.annotation", ts: new Date().toISOString() });
+    return { ok: true, observation, coverage: ledgerCoverage(rt.store.db) };
+  });
+
+  app.put("/api/ledger/:raidId/review", async (req, reply) => {
+    const params = z.object({ raidId: z.coerce.number().int().positive() }).safeParse(req.params);
+    const body = annotation.extend({
+      outcome: z.enum(["survived", "died", "unknown"]),
+      durationSec: z.number().min(0).max(24 * 60 * 60).nullable().default(null),
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.status(400).send({ error: "invalid raid review" });
+    const observation = reviewRaid(rt.store.db, params.data.raidId, body.data);
+    if (!observation) return reply.status(404).send({ error: "raid not found" });
+    rt.store.events.emit("state.changed", { reason: "raid.review", ts: new Date().toISOString() });
+    return { ok: true, observation, coverage: ledgerCoverage(rt.store.db) };
+  });
+
+  app.post("/api/insights/raids/:raidId/outcome", async (req, reply) => {
+    const params = z.object({ raidId: z.coerce.number().int().positive() }).safeParse(req.params);
+    const body = z.object({ outcome: z.enum(["survived", "died", "unknown"]) }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.status(400).send({ error: "invalid raid outcome" });
+    if (!setRaidOutcome(rt.store.db, params.data.raidId, body.data.outcome)) {
+      return reply.status(404).send({ error: "raid not found" });
+    }
+    rt.store.events.emit("state.changed", { reason: "raid.outcome", ts: new Date().toISOString() });
+    return { ok: true, raid: listRaids(rt.store.db).find((raid) => raid.id === params.data.raidId) };
+  });
+
   app.get("/api/insights/raids", async () => {
     const db = rt.store.db;
     return {

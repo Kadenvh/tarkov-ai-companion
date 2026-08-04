@@ -16,8 +16,8 @@
     "icon": "node scripts/make-icon.mjs",
     "start": "electron dist-electron/main.js",
     "dev": "node scripts/build-electron.mjs && electron dist-electron/main.js",
-    "prepackage": "pnpm run build && node scripts/populate-runtime.mjs",
-    "dist": "pnpm run prepackage && electron-builder --config electron-builder.yml"
+    "prepackage": "corepack pnpm run build && node scripts/populate-runtime.mjs",
+    "dist": "corepack pnpm run prepackage && electron-builder --config electron-builder.yml"
   },
   "devDependencies": {
     "@types/node": "^26.1.1",

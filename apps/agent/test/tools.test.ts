@@ -7,6 +7,7 @@ import { GoalSchema } from "../src/types.js";
 import {
   startStubService,
   STUB_STATE,
+  STUB_PROGRESSION_STATUS,
   STUB_SOURCES_STATUS,
   STUB_CONNECTORS,
   type StubService,
@@ -51,6 +52,7 @@ describe("tool belt against the stub service", () => {
       "get_quartermaster",
       "get_story",
       "get_foresight",
+      "get_progression_status",
       "get_sources_status",
       "get_connectors",
       "set_goals",
@@ -70,6 +72,12 @@ describe("tool belt against the stub service", () => {
     const tool = buildToolBelt(service).find((t) => t.name === "get_sources_status")!;
     expect(tool.endpoint).toBe("GET /api/sources/status");
     expect(JSON.parse(await tool.run({}))).toEqual(STUB_SOURCES_STATUS);
+  });
+
+  it("get_progression_status exposes reconciliation provenance verbatim", async () => {
+    const tool = buildToolBelt(service).find((t) => t.name === "get_progression_status")!;
+    expect(tool.endpoint).toBe("GET /api/state/progression-status");
+    expect(JSON.parse(await tool.run({}))).toEqual(STUB_PROGRESSION_STATUS);
   });
 
   it("get_connectors passes the service connector list through verbatim", async () => {
@@ -123,15 +131,15 @@ describe("zodToJsonSchema (ApiClient tool wire format)", () => {
       horizon: z.number().optional(),
       kind: z.enum(["a", "b"]),
       ids: z.array(z.string()),
-      mapCost: z.record(z.string(), z.number()),
+      valuesByKey: z.record(z.string(), z.number()),
     });
     const json = zodToJsonSchema(schema);
     expect(json["type"]).toBe("object");
-    expect(json["required"]).toEqual(["name", "kind", "ids", "mapCost"]);
+    expect(json["required"]).toEqual(["name", "kind", "ids", "valuesByKey"]);
     expect(json["properties"].horizon).toEqual({ type: "number" });
     expect(json["properties"].kind).toEqual({ enum: ["a", "b"] });
     expect(json["properties"].ids).toEqual({ type: "array", items: { type: "string" } });
-    expect(json["properties"].mapCost).toEqual({ type: "object", additionalProperties: { type: "number" } });
+    expect(json["properties"].valuesByKey).toEqual({ type: "object", additionalProperties: { type: "number" } });
   });
 
   it("converts the Goal discriminated union", () => {

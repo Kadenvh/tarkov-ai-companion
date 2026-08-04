@@ -26,7 +26,7 @@ Design driver (Kaden, 2026-07-16): *"an embedded connectors functionality — us
 | `gpu-3d-profile` | per-app DRS profile for `EscapeFromTarkov.exe` | write DRS (the SPEC-4 M6.2 deferred item) | **NVIDIA** (NVAPI DRS / NVIDIA app) |
 | `display-config` | resolution/refresh/HDR | — | OS display query |
 | `perf-telemetry` | frametimes, GPU util/VRAM/clocks/temps | — | **PresentMon/ETW**; nvidia-smi |
-| `tracker-sync` | quest/hideout/goal state | push state | **TarkovTracker .org** mirror |
+| `tracker-sync` | quest/hideout progress | read projection | **TarkovTracker .org**, written by TarkovMonitor |
 | `manual-capture` | user-supplied paste/screenshot → OCR | — | **Assisted Capture** (fallback) |
 
 ## Connector interface (shape — bind concrete types in CONTRACTS)

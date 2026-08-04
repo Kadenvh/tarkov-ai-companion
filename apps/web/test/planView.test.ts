@@ -8,10 +8,18 @@ function item(partial: Partial<AcquisitionItem>): AcquisitionItem {
     name: "Gas analyzer",
     count: 2,
     fir: false,
+    reusable: false,
     forTasks: [],
     route: { kind: "flea", detail: "flea market" },
     alternatives: [],
     reasons: [],
+    ownedCount: 0,
+    shortage: 2,
+    remainingCostRubles: 0,
+    replacementExposureRubles: 0,
+    ready: false,
+    status: "acquire",
+    craftAvailable: false,
     ...partial,
   };
 }
@@ -102,14 +110,34 @@ describe("buildPlanVM", () => {
     levelStalls: [{ taskId: "s1", name: "Collector", requiredLevel: 45 }],
     reachedLevel: 15,
     hash: "abc123",
+    route: {
+      immediateUtility: 12,
+      lookaheadUtility: 4,
+      totalUtility: 16,
+      mapSequence: ["56f40101d2720b2a4d8b45d6", "any"],
+      unlocks: [],
+      levelThresholds: [],
+    },
   };
   const quartermaster: AcquisitionPlan = {
     raids: 2,
     totalRubles: 50_000,
     craftSchedule: [],
+    economy: {
+      budgetRubles: null,
+      requiredSpendRubles: 50_000,
+      budgetRemainingRubles: null,
+      budgetShortfallRubles: 0,
+      replacementExposureRubles: 0,
+      maxLossRubles: null,
+      overLossLimitRubles: 0,
+      immediateLines: 3,
+      readyLines: 0,
+    },
     items: [
       item({ itemId: "salewa", reasons: ["needed-by:raid-2"] }),
       item({ itemId: "analyzer" }), // defaults to raid 1
+      item({ itemId: "collector", reasons: ["long-term:free-task"] }),
       item({
         itemId: "bronze-lion",
         fir: true,
@@ -132,6 +160,25 @@ describe("buildPlanVM", () => {
     expect(vm?.hash).toBe("abc123");
     expect(vm?.freeTasks).toHaveLength(1);
     expect(vm?.levelStalls[0]?.requiredLevel).toBe(45);
+    expect(vm?.route?.mapSequenceNames).toEqual(["Customs", "Any map"]);
+    expect(vm?.route?.totalUtility).toBe(16);
+  });
+
+  it("resolves alternative map names without exposing raw ids", () => {
+    const withAlternative: PlanResponse = {
+      ...plan,
+      raids: [raid({ alternatives: [{
+        map: "alt-map",
+        tasks: [{ id: "t2", name: "Alternative task" }],
+        score: 8,
+        scoreDeltaPct: 20,
+        estimatedRaids: 2,
+        expectedRaidsSaved: 1,
+        reasons: ["20% lower planner utility"],
+      }] })],
+    };
+    expect(buildPlanVM(withAlternative, null, (key) => key === "alt-map" ? "Woods" : key)
+      ?.raids[0]?.alternatives[0]?.mapName).toBe("Woods");
   });
 
   it("returns null when the plan is missing or malformed", () => {

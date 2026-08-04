@@ -44,8 +44,8 @@ loader (M9.6) are **not** implemented in this slice.
 ## How to test
 
 ```
-pnpm --filter @tac/connectors typecheck
-pnpm --filter @tac/connectors test
+corepack pnpm --filter @tac/connectors typecheck
+corepack pnpm --filter @tac/connectors test
 ```
 
 Tests run against fixtures under `test/fixtures/` (a copy of the real 1.0.6 EFT

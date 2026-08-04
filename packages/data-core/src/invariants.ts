@@ -14,17 +14,6 @@ import { validateGraph } from "./graph.js";
  * @tier T0 — pure analysis of committed snapshot data; never touches the game.
  */
 
-/**
- * Canonical M1.6 baseline counts for the 1.0.6 line (SPEC P0 exit criterion),
- * verified against the live API + kappaquests.com on 2026-07-11. Exported so
- * the invariant tests and drift reports can reference one source of truth.
- */
-export const INVARIANT_BASELINE = {
-  taskCount: 510,
-  kappaCount: 257,
-  lightkeeperCount: 102,
-} as const;
-
 export interface InvariantReport {
   version: string;
   mode: GameMode;

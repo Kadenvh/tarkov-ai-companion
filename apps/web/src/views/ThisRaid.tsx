@@ -12,7 +12,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../store";
-import { mapDisplayName, mapDeepLink, resolveMap } from "../lib/maps";
+import { mapDisplayName, mapDeepLink } from "../lib/maps";
+import { findRaidObjectives, formatElapsed } from "../lib/raidView";
 import { timeAgo } from "../lib/format";
 import {
   runthroughStatus,
@@ -33,30 +34,82 @@ import {
 import { readHighlights } from "../lib/normalize";
 import { Badge, Empty } from "../components/common";
 import { HighlightTimeline } from "../components/HighlightTimeline";
-import type { HighlightsResponse, PlannedRaid, PositionPayload, RaidHighlights } from "../api/types";
+import { CompactRaidReview } from "../components/RaidLedger";
+import type {
+  HighlightsResponse,
+  PositionPayload,
+  RaidHighlights,
+  RaidPulseResponse,
+  RaidPulseSample,
+} from "../api/types";
 
-/** hh:mm:ss (drops the hours segment under an hour). */
-function fmtElapsed(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
-}
+const PULSE_LABELS = ["Struggling", "Rough", "Stable", "Good", "Dominant"] as const;
 
-/** Find the first planned raid whose map matches the active raid's map. */
-function objectivesForMap(
-  raids: PlannedRaid[] | undefined,
-  mapKey: string | undefined,
-): PlannedRaid | null {
-  if (!raids || !mapKey) return null;
-  const target = resolveMap(mapKey)?.id;
-  for (const raid of raids) {
-    if (raid.map === mapKey) return raid;
-    if (target && resolveMap(raid.map)?.id === target) return raid;
-  }
-  return null;
+function RaidPulse(): ReactNode {
+  const { api, pushToast } = useApp();
+  const [samples, setSamples] = useState<RaidPulseSample[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    void api
+      .get<RaidPulseResponse>("/api/raid/pulse")
+      .then((response) => setSamples(response.samples))
+      .catch(() => undefined);
+  }, [api]);
+
+  const score = async (value: number): Promise<void> => {
+    setSaving(true);
+    try {
+      const response = await api.post<{ ok: true; samples: RaidPulseSample[] }>("/api/raid/pulse", { score: value });
+      setSamples(response.samples);
+      pushToast("info", `${value}/5 · ${PULSE_LABELS[value - 1]} captured`, "Raid pulse");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const latest = samples.at(-1);
+  const average = samples.length > 0
+    ? samples.reduce((sum, sample) => sum + sample.score, 0) / samples.length
+    : null;
+
+  return (
+    <div className="card raid-pulse">
+      <div className="pulse-head">
+        <div>
+          <span className="eyebrow">Raid pulse</span>
+          <p className="sub">Tap whenever the raid meaningfully changes. Every tap is kept.</p>
+        </div>
+        {latest ? <span className="pulse-latest">Latest {latest.score}/5</span> : null}
+      </div>
+      <div className="pulse-buttons" aria-label="Score the current raid from 1 to 5">
+        {PULSE_LABELS.map((label, index) => {
+          const value = index + 1;
+          return (
+            <button
+              className={`pulse-score pulse-${value}`}
+              disabled={saving}
+              key={label}
+              onClick={() => void score(value)}
+              title={`${value}/5 · ${label}`}
+            >
+              <strong>{value}</strong>
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {samples.length > 0 ? (
+        <div className="pulse-trace">
+          <span>{samples.length} sample{samples.length === 1 ? "" : "s"}</span>
+          <span className="pulse-dots" aria-label={`Raid pulse trace: ${samples.map((sample) => sample.score).join(", ")}`}>
+            {samples.map((sample) => <i className={`pulse-dot pulse-${sample.score}`} key={sample.id} title={`${sample.score}/5 at ${formatElapsed(sample.elapsedSec * 1000)}`} />)}
+          </span>
+          <span>avg {average!.toFixed(1)}</span>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -242,7 +295,7 @@ function ScavTimer(): ReactNode {
   );
 }
 
-export function ThisRaidView(): ReactNode {
+export function ThisRaidView({ embedded = false }: { embedded?: boolean }): ReactNode {
   const { api, raidBanner, plan, positions, player, health } = useApp();
   const [, force] = useState(0);
   const [lastHighlights, setLastHighlights] = useState<RaidHighlights | null>(null);
@@ -258,12 +311,12 @@ export function ThisRaidView(): ReactNode {
   // Post-raid: pull the most recent raid's highlight timeline (clip guide).
   // Refetches when a raid ends (raidBanner flips) so the debrief is fresh.
   useEffect(() => {
-    if (active) return;
+    if (active || embedded) return;
     void api
       .get<HighlightsResponse>("/api/insights/highlights?limit=1")
       .then((res) => setLastHighlights(readHighlights(res)[0] ?? null))
       .catch(() => undefined);
-  }, [api, active, raidBanner?.at]);
+  }, [api, active, embedded, raidBanner?.at]);
 
   // Fire the "run-through cleared" alert once per raid (reset when a raid
   // starts). Placed before the early return so the hook order stays stable;
@@ -286,12 +339,23 @@ export function ThisRaidView(): ReactNode {
   const latest = history[0] ?? null;
 
   if (!active) {
+    if (embedded) {
+      return (
+        <details className="expander raid-utilities">
+          <summary>Raid utilities</summary>
+          <div className="card-grid">
+            <AlertsControl />
+            <ScavTimer />
+          </div>
+        </details>
+      );
+    }
     const last = raidBanner?.kind === "ended" ? raidBanner : null;
     return (
       <div>
         <div className="pagehead">
-          <h2>This Raid</h2>
-          <span className="count">live raid state</span>
+          <h2>Raid Operations</h2>
+          <span className="count">capture · context · extraction</span>
         </div>
         <p className="sub">
           Follows the raid lifecycle as the service detects it — no raid signal touches the game
@@ -312,7 +376,7 @@ export function ThisRaidView(): ReactNode {
               </span>
             </div>
             <p className="sub" style={{ margin: "8px 0 0" }}>
-              Ended {timeAgo(last.at)} — the planner has replanned; see <strong>Tonight's Plan</strong>.
+              Ended {timeAgo(last.at)} — the planner has replanned; see <strong>Raid Route</strong>.
             </p>
           </div>
         ) : (
@@ -321,6 +385,8 @@ export function ThisRaidView(): ReactNode {
             your objectives for that map. Take an in-game screenshot to drop a position marker.
           </Empty>
         )}
+
+        <CompactRaidReview />
 
         <AlertsControl />
         <ScavTimer />
@@ -340,22 +406,49 @@ export function ThisRaidView(): ReactNode {
   }
 
   const mapKey = raidBanner?.map;
-  const objectiveRaid = objectivesForMap(plan?.raids, mapKey);
+  const objectiveRaid = findRaidObjectives(plan?.raids, mapKey);
   const elapsed = raidBanner ? Date.now() - raidBanner.at : 0;
   const runthrough = runthroughStatus(elapsed / 1000);
   const link = latest ? mapDeepLink(latest.map ?? mapKey ?? null) : mapDeepLink(mapKey ?? null);
 
   return (
-    <div>
-      <div className="pagehead">
-        <h2>This Raid</h2>
-        <span className="count">
-          <span className="badge live">
-            <span className="dot" /> IN RAID
-          </span>
-        </span>
+    <div className={embedded ? "raid-operations embedded" : undefined}>
+      {embedded ? (
+        <div className="sectionlabel">
+          <span className="eyebrow">Live raid operations</span>
+          <span className="rule" />
+          <Badge kind="live">in raid</Badge>
+        </div>
+      ) : (
+        <>
+          <div className="pagehead">
+            <h2>Raid Operations</h2>
+            <span className="count">
+              <span className="badge live">
+                <span className="dot" /> IN RAID
+              </span>
+            </span>
+          </div>
+          <p className="sub">Live state and map-batched objectives from the local evidence stream.</p>
+        </>
+      )}
+
+      <div className="raid-lifecycle" aria-label="Raid lifecycle">
+        {["Menu", "Queued", "Loading"].map((stage) => (
+          <div className="raid-stage complete" key={stage}>
+            <span className="raid-stage-dot">✓</span>
+            <span>{stage}</span>
+          </div>
+        ))}
+        <div className="raid-stage active">
+          <span className="raid-stage-dot" />
+          <span>In Raid</span>
+        </div>
+        <div className="raid-stage">
+          <span className="raid-stage-dot" />
+          <span>Review</span>
+        </div>
       </div>
-      <p className="sub">Live objectives for the active map, straight from tonight's plan.</p>
 
       <div className="card live-hero">
         <div className="live-top">
@@ -364,7 +457,7 @@ export function ThisRaidView(): ReactNode {
           </span>
           <span className="live-map">{mapKey ? mapDisplayName(mapKey) : "Unknown map"}</span>
           <span className="live-clock" aria-label="elapsed">
-            {fmtElapsed(elapsed)}
+            {formatElapsed(elapsed)}
           </span>
         </div>
         <div className="live-meta">
@@ -390,6 +483,8 @@ export function ThisRaidView(): ReactNode {
           ) : null}
         </div>
       </div>
+
+      <RaidPulse />
 
       <div className={`card runthrough-card ${runthrough.met ? "cleared" : ""}`}>
         {runthrough.met ? (
@@ -447,6 +542,9 @@ export function ThisRaidView(): ReactNode {
                       {" "}
                       <Badge kind="anymap">any map</Badge>
                     </>
+                  ) : null}
+                  {task.value ? (
+                    <> <Badge>utility {task.value.effortAdjusted.toFixed(2)}</Badge></>
                   ) : null}
                   {task.reasons.length > 0 ? (
                     <div className="note">{task.reasons.join(" · ")}</div>

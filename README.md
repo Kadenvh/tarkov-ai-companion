@@ -4,7 +4,7 @@ A **local-first, account-safe progression coach** for Escape from Tarkov. It rec
 
 Not another tracker, not another wiki mirror. Every existing tool answers a *reference* question — "what exists?" ([tarkov.dev](https://tarkov.dev)), "what have I done?" ([TarkovTracker](https://tarkovtracker.org)), or "what is it worth?" (RatScanner). **This answers "what should I do next?"** — the only question a progression-driven player actually has.
 
-The delta, concretely: per-raid task **batching** from a real solver (not a sorted list), XP/level **simulation** with gate-stall detection, irreversibility **foresight** (fail-chains + story-ending locks), plan-tied **acquisition** (buy/barter/craft/find routing), and event-driven **replanning** — narrated by a copilot that only ever states facts it can cite.
+The delta, concretely: per-raid task **batching** from a real solver (not a sorted list), ranked alternatives, review-confirmed **Plan Hit Rate** and opt-in personal effort calibration, XP/level **simulation**, irreversibility **foresight**, plan-tied **acquisition**, and event-driven **replanning** — narrated by a copilot that only states facts it can cite.
 
 ## Safety stance (the line that is never crossed)
 
@@ -20,14 +20,18 @@ Full policy and the reasoning behind the never-list: [SPEC.md §1](SPEC.md).
 ## Feature tour (by pillar)
 
 - **Progression intelligence** — Raid Director (greedy + lookahead batch solver over the 510-task DAG), XP/level simulator with stall detection (Collector@45, flea and trader gates), Foresight Guard (fail-condition exclusivity + story-decision locks), and a Quartermaster that routes every needed item to its cheapest source with craft-timer scheduling.
-- **Player state, automatic** — SQLite store shaped like TarkovTracker, a T1 log watcher (raids, quest transitions, flea sales), historical backfill of every session on disk, screenshot-position tracking, and an XP estimator — with TarkovTracker as the live read-mirror.
+- **Player state, automatic** — TarkovTracker-authoritative progression, a local SQLite projection, a normalized append-only event ledger, T1 log enrichment (raids, quest transitions, flea sales), historical backfill, screenshot positions, XP estimation, and review-confirmed mission evidence.
 - **The Coach (AI copilot)** — a grounded Claude agent (Agent SDK) whose every game fact comes from a tool call against the local service; sub-200-word per-raid briefings, natural-language goal intake, a post-raid debrief, and a raid-end → replan → notify loop. Answers carry tool-call citations.
 - **Environment & connectors** — a capability-first connector layer for the tools you already run (EFT config, Wootility, NVIDIA, SteelSeries Sonar, plus manual capture), feeding a settings advisor, NVIDIA driver-profile guidance, PresentMon frame-telemetry ingest, and config-vs-outcome attribution.
-- **Insights** — survival by map/hour/duration, session rhythm, flea income and net-worth curves with goal-ETA, config↔outcome attribution, a per-raid highlight index, and a playstyle fingerprint.
+- **Raid Workspace** — live timer, run-through state, planned objectives,
+  position and alerts while deployed; latest-completed evidence, atomic review,
+  reconciliation, longitudinal analytics, attribution, and adaptation afterward.
 - **Sources** — one disciplined client for every remote feed (tarkov.dev JSON, TarkovTracker, EFT wiki): cache-first with TTLs, conditional 304s, a persisted quota ledger, retry/backoff, and a live status surface.
-- **Platform** — ships as a single installable Windows app (Electron): one launch spawns the service, agent, and UI behind a tray icon; patch-drift sentinel; structured for auto-update.
+- **Platform** — ships as a single installable Windows app (Electron): one launch spawns the service, agent, and UI behind a tray icon; includes a compact always-on-top Raid Panel, patch-drift sentinel, and a first-party Stream Deck input/status adapter. OBS remains optional and parked.
 
-The UI is organized **verb-first** — *Operate* (Tonight's Plan · This Raid · Quartermaster), *Understand* (Goals & Foresight · Debrief), *Ask* (Copilot), *Environment* (Settings & Perf · Map · Sources & Connectors) — leading with what to do, not object lists.
+The UI is organized around **Next → Raid Workspace → System**, with a compact
+native Raid Panel and a private-safe `/overlay/raid` OBS Browser Source driven
+by the same local state.
 
 ## Quick start
 
@@ -35,11 +39,23 @@ The UI is organized **verb-first** — *Operate* (Tonight's Plan · This Raid ·
 
 ### Run from source (development)
 
+On Zoe, start the complete local stack—including the single external
+TarkovMonitor distribution—with:
+
+```powershell
+corepack pnpm start:all
+```
+
+The command uses `C:\TarkovMonitor\TarkovMonitor.exe`, skips launching it when
+an instance already exists, then starts the Companion desktop, service, and
+agent. `corepack pnpm app:dev` intentionally starts only those Companion
+processes.
+
 ```bash
-pnpm install
-pnpm build:web                      # build the UI once
-pnpm service                        # daemon on http://localhost:3141 (REST + WS + UI)
-pnpm agent                          # AI copilot on :3142 (rides your Claude Code login, or ANTHROPIC_API_KEY)
+corepack pnpm install
+corepack pnpm build:web                      # build the UI once
+corepack pnpm service                        # daemon on http://localhost:3141 (REST + WS + UI)
+corepack pnpm agent                          # AI copilot on :3142
 ```
 
 Open `http://localhost:3141`. Onboarding offers three ways to seed your state: a quick quiz, a **TarkovTracker token import**, or **backfill from logs** (reconstructs raids, quest events, and flea history from every session on disk). Take an in-game screenshot at any time to update your Map position (the T1 channel).
@@ -49,10 +65,10 @@ To connect your live progress, paste a TarkovTracker API token (from your [Tarko
 ### Build the desktop app
 
 ```bash
-pnpm app:dist                       # builds the web UI + an NSIS .exe installer under apps/desktop/dist
+corepack pnpm app:dist              # builds the web UI + an NSIS .exe installer under apps/desktop/dist
 ```
 
-The installer bundles the service, agent, a Node 26 runtime, the web UI, and read-only game data into one tray app. (MSI packaging and auto-update are structured but deferred; a personal build ships unsigned — expect a Windows SmartScreen prompt.)
+The installer bundles the service, agent, a Node 24+ runtime, the web UI, and read-only game data into one tray app. (MSI packaging and auto-update are structured but deferred; a personal build ships unsigned — expect a Windows SmartScreen prompt.)
 
 ## Architecture (monorepo)
 
@@ -63,7 +79,7 @@ TypeScript end-to-end, strict mode, pnpm workspaces. Cross-package interfaces ar
 | [`packages/shared`](packages/shared) | shared types, zod schemas, and the provenance/health primitives |
 | [`packages/data-core`](packages/data-core) | world model: per-patch json.tarkov.dev snapshots, task graph (510 / 257κ / 102 LK invariants), wiki parser, market loaders, curated + wiki-verified story dataset |
 | [`packages/planner`](packages/planner) | **the moat**: Raid Director, XP/level simulator, Foresight Guard, Quartermaster |
-| [`packages/state-engine`](packages/state-engine) | player model: SQLite store, log watcher/parsers, historical backfill, screenshot positions, XP estimator, TarkovTracker mirror, raid journal |
+| [`packages/state-engine`](packages/state-engine) | local projection and evidence: SQLite store, append-only event ledger, log watcher/parsers, historical backfill, screenshot positions, XP estimator, raid journal |
 | [`packages/environment`](packages/environment) | EFT settings advisor (apply only game-closed, with backups), NVIDIA detection, PresentMon ingest + regression alerts, ammo tiers |
 | [`packages/insights`](packages/insights) | raid analytics, economy/net-worth curves + goal-ETA, config↔outcome attribution, highlight index, playstyle fingerprint |
 | [`packages/connectors`](packages/connectors) | capability-first local-tool adapters (EFT config, Wootility, NVIDIA, SteelSeries Sonar, manual capture); registry + resolver + provenance envelope; T0/T1 only, opt-in reversible writes |
@@ -71,10 +87,11 @@ TypeScript end-to-end, strict mode, pnpm workspaces. Cross-package interfaces ar
 | [`apps/service`](apps/service) | Fastify daemon: REST + WS ([CONTRACTS §5](docs/spec/CONTRACTS.md)), watcher host, patch sentinel, serves the UI |
 | [`apps/web`](apps/web) | React/Vite UI (verb-first IA; dark, second-monitor glanceable) |
 | [`apps/agent`](apps/agent) | Claude copilot: grounded tools, NL goals, briefings, replan pipeline, learned-weights proposer |
-| [`apps/monitor`](apps/monitor) | a TarkovMonitor-style live companion that is a pure consumer of the service `/ws` stream (voice/chime alerts, in-raid timers) |
-| [`apps/desktop`](apps/desktop) | Electron shell: single installable Windows app that spawns the service/agent as sidecars |
+| [`apps/monitor`](apps/monitor) | legacy browser monitor prototype; its useful timers/alerts are being consolidated into the Electron Raid Panel |
+| [`apps/desktop`](apps/desktop) | Electron shell: full app, compact Raid Panel, tray lifecycle, and service/agent sidecars |
+| [`apps/streamdeck`](apps/streamdeck) | official Elgato plugin: app/Panel/Review controls, on-demand Sync, live raid state, and pulse 1–5 |
 
-`pnpm test` runs the full suite (many tests replay sanitized excerpts of real session logs); `pnpm typecheck` type-checks every workspace. Specs live in [SPEC.md](SPEC.md) (the contract), [docs/spec/](docs/spec/) (per-unit), and [docs/research/](docs/research/) (the live-verified evidence base). Higher-level intent: [VISION.md](VISION.md) (why) · [NORTH-STAR.md](NORTH-STAR.md) (how we decide) · [docs/DESIGN.md](docs/DESIGN.md) (architecture).
+`corepack pnpm test` runs the full suite (many tests replay sanitized excerpts of real session logs); `corepack pnpm typecheck` type-checks every workspace. Start with [AGENTS.md](AGENTS.md) for the documentation authority map and [docs/WORKSPACE.md](docs/WORKSPACE.md) for machine/runtime setup. Product intent lives in [VISION.md](VISION.md) and [NORTH-STAR.md](NORTH-STAR.md); current work lives in [SPEC.md](SPEC.md); binding interfaces live in [docs/spec/CONTRACTS.md](docs/spec/CONTRACTS.md); architecture lives in [docs/DESIGN.md](docs/DESIGN.md). Dated research and strategy documents are evidence and history, not competing roadmaps.
 
 ## License, data & attribution
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openProfile } from "../src/store.js";
+import { repairInvalidRaidDurations } from "../src/db.js";
 
 /**
  * M10 persistence round-trips (CONTRACTS §4): the `connector_reading` provenance
@@ -90,5 +91,85 @@ describe("source_quota persistence (M10)", () => {
     store.upsertSourceQuota("tarkov-dev-json", { readsRemaining: 42 });
     expect(store.getAllSourceQuota()).toHaveLength(2);
     expect(store.getSourceQuota("tarkov-dev-json")!.readsRemaining).toBe(42);
+  });
+});
+
+describe("event_log persistence", () => {
+  it("appends every normalized engine event for replay and analysis", () => {
+    const store = mem();
+    store.db.exec("DELETE FROM event_log");
+    const payload = {
+      sid: "raid-1",
+      map: "woods",
+      mode: "regular" as const,
+      ts: "2026-07-30T14:00:00.000Z",
+    };
+
+    store.events.emit("raid.started", payload);
+    store.events.emit("state.changed", {
+      reason: "raid.started",
+      ts: "2026-07-30T14:00:00.001Z",
+    });
+
+    const rows = store.db
+      .prepare("SELECT event, ts, payload FROM event_log ORDER BY id")
+      .all() as unknown as { event: string; ts: string; payload: string }[];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual({
+      event: "raid.started",
+      ts: payload.ts,
+      payload: JSON.stringify(payload),
+    });
+    expect(rows[1]!.event).toBe("state.changed");
+  });
+
+  it("restores the latest raid lifecycle for late UI subscribers", () => {
+    const store = mem();
+    expect(store.latestRaidLifecycle()).toBeNull();
+
+    store.events.emit("raid.started", {
+      sid: "raid-1",
+      map: "woods",
+      mode: "regular",
+      ts: "2026-07-30T09:17:09.861",
+    });
+    expect(store.latestRaidLifecycle()).toMatchObject({
+      event: "raid.started",
+      payload: { map: "woods" },
+    });
+
+    store.events.emit("raid.ended", {
+      sid: "raid-1",
+      map: "woods",
+      mode: "regular",
+      ts: "2026-07-30T09:40:00.000",
+      durationSec: 1370,
+      outcome: "unknown",
+    });
+    expect(store.latestRaidLifecycle()).toMatchObject({
+      event: "raid.ended",
+      payload: { map: "woods", outcome: "unknown" },
+    });
+  });
+
+  it("repairs a legacy negative duration from its later valid end event", () => {
+    const store = mem();
+    store.db
+      .prepare(
+        `INSERT INTO raids (sid, map, mode, started_at, ended_at, duration_sec)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run("raid-repair", "woods", "regular", "2026-07-30T18:22:43.000", "2026-07-30T18:03:15.000", -1168);
+    store.db
+      .prepare("INSERT INTO event_log (event, ts, payload) VALUES (?, ?, ?)")
+      .run(
+        "raid.ended",
+        "2026-07-30T18:46:10.000",
+        JSON.stringify({ sid: "raid-repair", durationSec: 1407 }),
+      );
+
+    expect(repairInvalidRaidDurations(store.db)).toBe(1);
+    expect(store.db.prepare("SELECT ended_at, duration_sec FROM raids WHERE sid = ?").get("raid-repair"))
+      .toEqual({ ended_at: "2026-07-30T18:46:10.000", duration_sec: 1407 });
   });
 });

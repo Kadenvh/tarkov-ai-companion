@@ -14,7 +14,7 @@ import {
   type Plan,
   type PlannerWeights,
 } from "@tac/planner";
-import type { ProfileStore } from "@tac/state-engine";
+import { missionEvidence, type MissionEvidence, type ProfileStore } from "@tac/state-engine";
 
 /**
  * Plan pipeline (M3.2 service wiring): store.toPlayerState() →
@@ -28,6 +28,7 @@ export const DEFAULT_HORIZON = 10;
 export const MAX_HORIZON = 25;
 export const DEFAULT_GOALS: Goal[] = [{ type: "kappa" }];
 export const PLAN_DEBOUNCE_MS = 1500;
+export const EFFORT_MINIMUM_SAMPLES = 3;
 
 // zod boundaries for the meta-persisted planner inputs (CONTRACTS §5.2 POST /api/goals)
 export const GoalSchema = z.discriminatedUnion("type", [
@@ -41,7 +42,6 @@ export const WeightsSchema = z.object({
   task: z.number(),
   xp: z.number(),
   criticality: z.number(),
-  mapCost: z.record(z.string(), z.number()).default({}),
 });
 
 export interface RaidForesight {
@@ -61,6 +61,15 @@ export interface PlanBundle {
   foresight: RaidForesight[];
   /** display names for every map id in plan.raids (+ "any") — consumers must never show raw ids */
   mapNames: Record<string, string>;
+  mission: {
+    calibrationEnabled: boolean;
+    minimumSamples: number;
+    evidence: MissionEvidence;
+  };
+}
+
+export function effortCalibrationEnabled(store: ProfileStore): boolean {
+  return store.getMeta("effortCalibrationEnabled") === "true";
 }
 
 export function goalsOf(store: ProfileStore): Goal[] {
@@ -82,7 +91,28 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
   const goalSet = resolveGoalTasks(world.graph, goals);
   const curve = new LevelCurve(world.playerLevels);
   const sim = toSim(state, (l) => curve.xpForLevel(l));
-  const plan = buildPlan(world.graph, sim, goalSet, curve, { horizon, weights });
+  const objectiveProgress = new Map(
+    store
+      .getObjectives()
+      .map((objective) => [
+        objective.objectiveId,
+        { count: objective.count, complete: objective.complete },
+      ]),
+  );
+  const evidence = missionEvidence(store.db, world.mapName);
+  const calibrationEnabled = effortCalibrationEnabled(store);
+  const plan = buildPlan(world.graph, sim, goalSet, curve, {
+    horizon,
+    weights,
+    objectiveProgress,
+    effortCalibration: {
+      enabled: calibrationEnabled,
+      minimumSamples: EFFORT_MINIMUM_SAMPLES,
+      objectives: evidence.objectives,
+      maps: evidence.maps,
+      mapName: world.mapName,
+    },
+  });
 
   const foresight: RaidForesight[] = plan.raids.map((raid) => ({
     raidIndex: raid.index,
@@ -94,13 +124,16 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
   }));
 
   const hash = createHash("sha256")
-    .update(JSON.stringify({ goals, weights, plan, foresight }))
+    .update(JSON.stringify({ goals, weights, plan, foresight, calibrationEnabled, evidence }))
     .digest("hex")
     .slice(0, 16);
 
   const mapNames: Record<string, string> = { any: "Any map" };
   for (const raid of plan.raids) {
     if (raid.map !== "any") mapNames[raid.map] = world.mapName(raid.map);
+    for (const alternative of raid.alternatives ?? []) {
+      if (alternative.map !== "any") mapNames[alternative.map] = world.mapName(alternative.map);
+    }
   }
 
   return {
@@ -113,6 +146,11 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
     plan,
     foresight,
     mapNames,
+    mission: {
+      calibrationEnabled,
+      minimumSamples: EFFORT_MINIMUM_SAMPLES,
+      evidence,
+    },
   };
 }
 

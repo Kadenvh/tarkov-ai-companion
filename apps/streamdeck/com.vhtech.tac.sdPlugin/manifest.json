@@ -1,0 +1,197 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Tarkov AI Companion",
+  "Version": "0.1.0.0",
+  "Author": "vhtech",
+  "Description": "Control the local Tarkov AI Companion and capture live raid pulses.",
+  "UUID": "com.vhtech.tac",
+  "Icon": "imgs/plugin",
+  "Category": "Tarkov AI Companion",
+  "CategoryIcon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "Nodejs": {
+    "Version": "24"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "Name": "Show Companion",
+      "UUID": "com.vhtech.tac.show-main",
+      "Icon": "imgs/action",
+      "Tooltip": "Open the full Tarkov AI Companion window.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "Title": "OPEN\nAPP",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Show Raid Panel",
+      "UUID": "com.vhtech.tac.show-panel",
+      "Icon": "imgs/action",
+      "Tooltip": "Open the always-on-top Raid Panel.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "Title": "RAID\nPANEL",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Review Latest Raid",
+      "UUID": "com.vhtech.tac.show-review",
+      "Icon": "imgs/action",
+      "Tooltip": "Open the latest completed raid Review.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "Title": "LATEST\nREVIEW",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Sync Logs",
+      "UUID": "com.vhtech.tac.sync-logs",
+      "Icon": "imgs/action",
+      "Tooltip": "Run one cursor-based pull from HERO's EFT logs.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "Title": "SYNC\nLOGS",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Raid Status",
+      "UUID": "com.vhtech.tac.raid-status",
+      "Icon": "imgs/action",
+      "Tooltip": "Show current raid state and latest pulse; press to open the panel.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/action",
+          "Title": "APP\nOFFLINE",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Raid Pulse 1",
+      "UUID": "com.vhtech.tac.pulse-1",
+      "Icon": "imgs/pulse",
+      "Tooltip": "Record a 1/5 live raid pulse.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/pulse",
+          "Title": "PULSE\n1",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Raid Pulse 2",
+      "UUID": "com.vhtech.tac.pulse-2",
+      "Icon": "imgs/pulse",
+      "Tooltip": "Record a 2/5 live raid pulse.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/pulse",
+          "Title": "PULSE\n2",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Raid Pulse 3",
+      "UUID": "com.vhtech.tac.pulse-3",
+      "Icon": "imgs/pulse",
+      "Tooltip": "Record a 3/5 live raid pulse.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/pulse",
+          "Title": "PULSE\n3",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Raid Pulse 4",
+      "UUID": "com.vhtech.tac.pulse-4",
+      "Icon": "imgs/pulse",
+      "Tooltip": "Record a 4/5 live raid pulse.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/pulse",
+          "Title": "PULSE\n4",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "Name": "Raid Pulse 5",
+      "UUID": "com.vhtech.tac.pulse-5",
+      "Icon": "imgs/pulse",
+      "Tooltip": "Record a 5/5 live raid pulse.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/pulse",
+          "Title": "PULSE\n5",
+          "TitleAlignment": "middle"
+        }
+      ]
+    }
+  ]
+}

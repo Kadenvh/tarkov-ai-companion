@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { GameMode } from "@tac/shared";
+import type { SessionMode } from "@tac/shared";
 
 /**
  * Pure parsers over EFT log streams. Zero I/O — every function takes strings
@@ -113,10 +113,12 @@ export function parseLogText(text: string): LogEntry[] {
 export type QuestStatus = "started" | "completed" | "failed";
 
 export type ParsedEvent =
-  | { kind: "sessionMode"; mode: GameMode; ts: string }
+  | { kind: "sessionMode"; mode: SessionMode; ts: string }
   | { kind: "profile"; profileId: string; accountId: string | null; ts: string }
   /** `Init: pstrGameVersion` — fires in menus (session start AND post-raid return) */
   | { kind: "menu"; version: string | null; ts: string }
+  /** 1.0.6.5+ unloads the raid-results scene while returning to the main menu */
+  | { kind: "postRaid"; ts: string }
   | { kind: "mapLoading"; rawLocation: string; ts: string }
   | { kind: "matchingCancelled"; ts: string }
   | { kind: "gameStarting"; ts: string }
@@ -184,6 +186,13 @@ const PROFILE_STATUS =
 /** Classify one framed log entry into a semantic event (or null for noise). */
 export function parseEntry(entry: LogEntry): ParsedEvent | null {
   const { message, ts, channel } = entry;
+
+  if (
+    channel === "output" &&
+    /^Unloading the last loaded scene Assets\/Scenes\/UI\/SessionEndUIScene\.unity/.test(message)
+  ) {
+    return { kind: "postRaid", ts };
+  }
 
   if (channel === "application") {
     const mode = /^Session mode: (\w+)/.exec(message);
@@ -281,9 +290,18 @@ function parseChatMessage(json: unknown, ts: string): ParsedEvent | null {
   return null;
 }
 
-/** `Session mode: Regular|Pve` → GameMode */
-export function normalizeMode(raw: string): GameMode {
-  return raw.trim().toLowerCase() === "pve" ? "pve" : "regular";
+/**
+ * `Session mode: Regular|Pve|PvpSeason` → SessionMode. Fail-closed: the KORD
+ * BREACH Seasonal Character (`PvpSeason`, EFT 1.1) maps to `pvp-season` and
+ * anything unrecognized maps to `unknown` — never to `regular`. Uncertain
+ * session identity must quarantine, not overwrite the main profile.
+ */
+export function normalizeMode(raw: string): SessionMode {
+  const mode = raw.trim().toLowerCase();
+  if (mode === "regular") return "regular";
+  if (mode === "pve") return "pve";
+  if (mode === "pvpseason") return "pvp-season";
+  return "unknown";
 }
 
 /**

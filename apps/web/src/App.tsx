@@ -1,35 +1,47 @@
 /**
- * App shell (CONTRACTS §6) — verb-first left nav (Operate / Understand / Ask /
- * Environment), HUD status strip (profile / level / goal / snapshot / WS LED),
+ * App shell (CONTRACTS §6) — task-first left nav (Next / Raid / System),
+ * HUD status strip (profile / level / goal / snapshot / WS LED),
  * live raid banner, toasts, onboarding modal, and the view switch. Dark-
  * committed tactical console, second-monitor glanceable.
  */
 
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "./store";
 import { mapDisplayName } from "./lib/maps";
-import type { SyncResponse } from "./api/types";
+import { shouldOpenRaidWorkspace } from "./lib/raidNavigation";
+import type { SyncResponse, TarkovTrackerSyncResponse } from "./api/types";
 import { TonightsPlan } from "./views/TonightsPlan";
 import { ThisRaidView } from "./views/ThisRaid";
 import { GoalsView } from "./views/Goals";
 import { QuartermasterView } from "./views/Quartermaster";
-import { DebriefView } from "./views/Debrief";
+import { RaidWorkspaceView } from "./views/Debrief";
 import { CopilotView } from "./views/Copilot";
 import { EnvironmentView } from "./views/Environment";
 import { MapView } from "./views/MapView";
 import { SourcesView } from "./views/Sources";
 import { OnboardingModal } from "./views/Onboarding";
+import { RaidOverlay } from "./views/RaidOverlay";
+import { CompactRaidReview } from "./components/RaidLedger";
 
 type ViewId =
   | "plan"
-  | "raid"
   | "quartermaster"
   | "goals"
-  | "debrief"
+  | "raids"
   | "copilot"
   | "environment"
   | "map"
   | "sources";
+
+interface DesktopBridge {
+  showMain(): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    tacDesktop?: DesktopBridge;
+  }
+}
 
 /** One broken view must never white-screen the shell — render the error in place. */
 class ViewBoundary extends Component<
@@ -70,30 +82,26 @@ interface NavItem {
 
 const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Operate",
+    label: "Next",
     items: [
-      { id: "plan", label: "Tonight's Plan", icon: "◈" },
-      { id: "raid", label: "This Raid", icon: "▸" },
-      { id: "quartermaster", label: "Quartermaster", icon: "▤" },
+      { id: "plan", label: "Next Raids", icon: "◈" },
+      { id: "quartermaster", label: "Raid Preparation", icon: "▤" },
+      { id: "goals", label: "Goals", icon: "◇" },
     ],
   },
   {
-    label: "Understand",
+    label: "Raid",
     items: [
-      { id: "goals", label: "Goals & Foresight", icon: "◇" },
-      { id: "debrief", label: "Debrief", icon: "◔" },
+      { id: "raids", label: "Raid Workspace", icon: "◔" },
+      { id: "map", label: "Tactical Map", icon: "◱" },
     ],
   },
   {
-    label: "Ask",
-    items: [{ id: "copilot", label: "Copilot", icon: "✦" }],
-  },
-  {
-    label: "Environment",
+    label: "System",
     items: [
-      { id: "environment", label: "Settings & Perf", icon: "⚙" },
-      { id: "map", label: "Map", icon: "◱" },
-      { id: "sources", label: "Sources & Connectors", icon: "⇄" },
+      { id: "copilot", label: "Copilot", icon: "✦" },
+      { id: "environment", label: "Performance", icon: "⚙" },
+      { id: "sources", label: "Data Sources", icon: "⇄" },
     ],
   },
 ];
@@ -106,19 +114,26 @@ function SyncLogsButton(): ReactNode {
     setSyncing(true);
     try {
       const res = await api.post<SyncResponse>("/api/sync");
+      const tracker = await api
+        .post<TarkovTrackerSyncResponse>("/api/state/sync/tarkovtracker")
+        .catch(() => null);
+      window.dispatchEvent(new Event("tac:reconciled"));
       const bits = [
         `${res.parsedEvents} event${res.parsedEvents === 1 ? "" : "s"}`,
         ...(res.raidsEnded ? [`${res.raidsEnded} raid${res.raidsEnded === 1 ? "" : "s"}`] : []),
         ...(res.quests ? [`${res.quests} quest`] : []),
+        ...(res.quarantined ? [`${res.quarantined} seasonal event${res.quarantined === 1 ? "" : "s"} quarantined`] : []),
       ];
       pushToast(
         "info",
         res.parsedEvents === 0
           ? "Logs already up to date — nothing new."
-          : `Synced ${bits.join(" · ")} from the gaming PC.`,
-        "Sync logs",
+          : `Synced ${bits.join(" · ")} from the gaming PC.${
+              tracker?.changed ? " TarkovTracker progression changed." : ""
+            }`,
+        "Sync",
       );
-      if (res.parsedEvents > 0) await refreshAll();
+      await refreshAll();
     } catch {
       /* client already toasts the error (e.g. share unreachable) */
     } finally {
@@ -128,13 +143,13 @@ function SyncLogsButton(): ReactNode {
 
   return (
     <button onClick={() => void sync()} disabled={syncing} title="Pull new EFT logs from the gaming PC (on demand — no background polling)">
-      {syncing ? "Syncing…" : "⟲ Sync logs"}
+      {syncing ? "Syncing…" : "⟲ Sync"}
     </button>
   );
 }
 
 function StatusBar(): ReactNode {
-  const { health, player, wsStatus, goals, refreshAll } = useApp();
+  const { health, player, wsStatus, goals } = useApp();
   const goalLabels = (goals?.goals ?? []).map((g) => {
     switch (g.type) {
       case "kappa":
@@ -214,7 +229,6 @@ function StatusBar(): ReactNode {
         {wsStatus === "open" ? "LIVE" : wsStatus === "connecting" ? "CONNECTING" : "OFFLINE"}
       </span>
       <SyncLogsButton />
-      <button onClick={() => void refreshAll()}>Refresh</button>
     </div>
   );
 }
@@ -256,8 +270,55 @@ function Toasts(): ReactNode {
 }
 
 export function App(): ReactNode {
+  const isOverlay = window.location.pathname === "/overlay/raid";
+  const compactMode = new URLSearchParams(window.location.search).get("compact");
+  const isCompact = compactMode === "1" || compactMode === "raid" || compactMode === "review";
   const [view, setView] = useState<ViewId>("plan");
-  const { health } = useApp();
+  const { health, raidBanner } = useApp();
+  const previousRaidKind = useRef(raidBanner?.kind ?? null);
+
+  useEffect(() => {
+    if (shouldOpenRaidWorkspace(previousRaidKind.current, raidBanner?.kind ?? null)) {
+      setView("raids");
+    }
+    previousRaidKind.current = raidBanner?.kind ?? null;
+  }, [raidBanner?.kind, raidBanner?.at]);
+
+  useEffect(() => {
+    const navigate = (event: Event): void => {
+      const target = (event as CustomEvent<ViewId>).detail;
+      if (NAV_SECTIONS.some((section) => section.items.some((item) => item.id === target))) setView(target);
+    };
+    window.addEventListener("tac:navigate", navigate);
+    return () => window.removeEventListener("tac:navigate", navigate);
+  }, []);
+
+  if (isOverlay) return <RaidOverlay />;
+
+  if (isCompact) {
+    return (
+      <div className="compact-shell">
+        <header className="compact-head">
+          <div>
+            <strong>RAID PANEL</strong>
+            <span className={`modechip ${health?.gameMode?.toLowerCase().includes("pve") ? "pve" : "pvp"}`}>
+              {health?.gameMode ?? "offline"}
+            </span>
+          </div>
+          <button onClick={() => void window.tacDesktop?.showMain()} title="Open the full application">
+            Expand ↗
+          </button>
+        </header>
+        <RaidBannerBar />
+        <main className="compact-content">
+          <ViewBoundary viewId="raid">
+            {compactMode === "review" ? <CompactRaidReview /> : <ThisRaidView />}
+          </ViewBoundary>
+        </main>
+        <Toasts />
+      </div>
+    );
+  }
 
   return (
     <div className="shell">
@@ -305,10 +366,9 @@ export function App(): ReactNode {
         <div className="content">
           <ViewBoundary viewId={view}>
             {view === "plan" ? <TonightsPlan /> : null}
-            {view === "raid" ? <ThisRaidView /> : null}
             {view === "quartermaster" ? <QuartermasterView /> : null}
             {view === "goals" ? <GoalsView /> : null}
-            {view === "debrief" ? <DebriefView /> : null}
+            {view === "raids" ? <RaidWorkspaceView /> : null}
             {view === "copilot" ? <CopilotView /> : null}
             {view === "environment" ? <EnvironmentView /> : null}
             {view === "map" ? <MapView /> : null}

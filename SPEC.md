@@ -1,9 +1,67 @@
 # SPEC — Tarkov AI Companion
-### v1.1 · 2026-07-16 · the build contract
+### v1.12 · 2026-08-04 · the build contract
 
 > Governs spec-driven development. [VISION.md](VISION.md) says why; [NORTH-STAR.md](NORTH-STAR.md) says how we decide; this says **what, exactly**. Architecture deep-dive: [docs/DESIGN.md](docs/DESIGN.md). Evidence: [docs/research/](docs/research/) (all claims live-verified 2026-07-11).
 >
 > **v1.1 (2026-07-16):** "The Coach" reframe; new modules **M9 Connectors** ([SPEC-8](docs/spec/SPEC-8.md)), **M10 Sources** ([SPEC-10](docs/spec/SPEC-10.md)), **M11 Desktop app shell** ([SPEC-9](docs/spec/SPEC-9.md)); new phase **P6 Coach & Distribution**. Toolchain pinned to **pnpm 10.34.5** (11.x deadlocks resolving electron-builder — do not upgrade until fixed upstream).
+>
+> **v1.2 (2026-08-01):** the raid chapter is consolidated around one **Raid
+> Workspace** and the versioned Raid Ledger. Live operation, completed-raid
+> review, evidence quality, longitudinal analytics, and coaching now share one
+> surface and one data model.
+>
+> **v1.9 (2026-08-02):** Raid Route replaces the session-bound “Tonight's
+> Plan” framing. The Director now ranks each candidate by immediate utility plus
+> a discounted one-raid lookahead and emits route, unlock, and level-threshold
+> receipts that reconstruct every choice.
+>
+> **v1.10 (2026-08-02):** route accuracy is now a first-class evidence
+> contract. Review coverage, raid-level plan hits, objective conversion,
+> progress yield, history, and smoothed map/task bottlenecks share explicit
+> denominators and low-sample warnings. Unreviewed captures are gaps, not misses.
+>
+> **v1.11 (2026-08-03):** KORD BREACH / EFT 1.1 data is staged, diffed,
+> validated, and explicitly activated as snapshot `1.1.0.0.46624`. Snapshot
+> downloads can no longer silently change the running world model. The new
+> Seasonal Character remains a distinct, unsupported profile identity until a
+> safe source exposes it; it must never be aliased onto main PvP progression.
+>
+> **v1.12 (2026-08-04):** the seasonal quarantine is now enforced in code, not
+> just documentation. Logs expose a stable seasonal identity (`Session mode:
+> PvpSeason`, distinct profile id, `gw-pvp-season` gateway — research/13);
+> ingestion is windowed by mode transitions and `pvp-season`/`unknown` windows
+> are counted, surfaced (`session.quarantined`), and never written into a
+> GameMode profile. A pre-fix contamination of `main-regular` was identified
+> and a backup-first repair script shipped. `latestSnapshot()` now fails hard
+> without an explicit `ACTIVE` pin.
+>
+> **v1.3 (2026-08-01):** the mission-intelligence loop is closed. Raid-start
+> plan snapshots and explicit Reviews now produce Plan Hit Rate, inspectable
+> effort evidence, opt-in personal calibration, objective/loadout constraints,
+> and ranked raid alternatives.
+>
+> **v1.4 (2026-08-01):** map preference controls are retired. Map utility now
+> follows compatible active objectives and progression value. Review is a sparse
+> evidence capture: outcome, XP, duration, relevant objectives, tags, and notes.
+>
+> **v1.5 (2026-08-01):** task value is inspectable and effort-aware. Every
+> planned task exposes completion, XP, downstream-goal, direct-unlock, and
+> Kappa/Lightkeeper facts; map ranking sums value per expected raid across the
+> compatible active set. Raid replay rejects stale events and repairs legacy
+> invalid durations from valid persisted end evidence.
+>
+> **v1.6 (2026-08-01):** the compact Raid Panel captures optional timestamped
+> 1–5 raid pulses. Repeated taps preserve an in-raid trace and attach to the
+> completed ledger record without restoring the retired post-raid survey.
+>
+> **v1.7 (2026-08-01):** the compact Raid Panel now completes the raid loop:
+> live pulse capture while deployed, then the same sparse latest-raid Review
+> contract used by the full Raid Workspace after the raid ends.
+>
+> **v1.8 (2026-08-02):** Stream Deck is unparked only as a narrow Companion
+> control surface. A first-party plugin opens the app/Panel/latest Review,
+> triggers one on-demand Sync, shows live raid/pulse status, and records 1–5
+> pulses through a loopback-only desktop bridge. OBS remains parked.
 
 ---
 
@@ -27,16 +85,17 @@
   │  ├─ web/            # React/Vite UI (served by service; second-monitor first)
   │  ├─ agent/          # M4 — Claude copilot service (Agent SDK)
   │  ├─ monitor/        # TarkovMonitor-style live WS consumer (T0)
-  │  └─ desktop/        # M11 — Electron shell: single installable app (SPEC-9)
+  │  ├─ desktop/        # M11 — Electron shell: single installable app (SPEC-9)
+  │  └─ streamdeck/     # M11 — local Companion controls + live key feedback
   ├─ data/
   │  ├─ snapshots/      # per-patch json.tarkov.dev pulls (committed)
   │  ├─ story/          # curated chapters/endings/decisions (committed, versioned)
   │  └─ overlay/        # manual corrections layered over upstream data
   └─ docs/
   ```
-- **Key deps:** **`node:sqlite`** (Node 26 builtin — supersedes better-sqlite3; see [CONTRACTS §2](docs/spec/CONTRACTS.md)), zod, fastify (+ @fastify/websocket), react, vite, vitest, @anthropic-ai/claude-agent-sdk (agent), chokidar (FS events) + polling tails (logs), electron + electron-builder (desktop shell, M11).
+- **Key deps:** **`node:sqlite`** (stable in Node 24 — supersedes better-sqlite3; see [CONTRACTS §2](docs/spec/CONTRACTS.md)), zod, fastify (+ @fastify/websocket), react, vite, vitest, @anthropic-ai/claude-agent-sdk (agent), chokidar (FS events) + polling tails (logs), electron + electron-builder (desktop shell, M11), and the official `@elgato/streamdeck` SDK (local controls, M11.4).
 - **Package manager:** pnpm **10.34.5**, pinned via `packageManager` (11.x deadlocks resolving electron-builder — do not upgrade until fixed upstream).
-- **Repo rename:** working dir stays `tarkov-aim-lab` until scaffold; scaffold under this repo root, rename repo to `tarkov-ai-companion` at first commit.
+- **Repository:** `C:\tarkov-ai-companion` on Zoe; GitHub repository `Kadenvh/tarkov-ai-companion`.
 
 ## 1. Risk-tier policy (governs every feature; see research/03)
 
@@ -76,11 +135,11 @@ The world model. **Everything downstream keys on tarkov.dev 24-hex IDs.**
 | Req | Requirement | Acceptance |
 |---|---|---|
 | M1.1 | Ingest `json.tarkov.dev` `/{regular,pve}/{tasks,items,maps,hideout,barters,crafts,traders}` into typed, zod-validated models | Full pull < 60 s; validation failures reported, not fatal |
-| M1.2 | **Snapshot per patch** into `data/snapshots/<version>/`; diff report between any two snapshots | 1.0.6 snapshot committed before any other work; `diff` CLI names added/removed/changed tasks |
+| M1.2 | **Snapshot per patch** into `data/snapshots/<version>/`; diff report between any two snapshots; explicit `data/snapshots/ACTIVE` promotion after both-mode validation | 1.1.0.0.46624 is committed and active; downloading a snapshot only stages it; `diff` names added/removed/changed tasks |
 | M1.3 | **Wiki ingestion** via MediaWiki API (`action=parse&prop=wikitext`): parse `Infobox quest` (given by, previous, leads to, reqkappa, location, requirements) + Objectives/Rewards sections (incl. Intel-Center-scaled rewards wiki-only data); polite rate limiting + on-disk cache; CC BY-NC-SA 3.0 attribution (non-commercial) | Parses ≥95% of quest pages without manual fixes; per-page parse fallback logs, never crashes |
 | M1.4 | **Cross-validation:** wiki ⟷ tarkov.dev diff (prereqs, kappa flags, trader) → drift report | Known-good on 1.0.6: discrepancy list reviewed & triaged into `data/overlay/` |
-| M1.5 | Curated **story dataset** `data/story/*.json`: 10 chapters, stages, 4 endings, decision points w/ consequences, chapter↔trader-task links; seeded from wiki + prior `auto-tracker/tarkov-story-tracker.tsx` | Schema-validated; every decision has `locks[]`/`unlocks[]` ending effects |
-| M1.6 | Graph builder: task DAG w/ gates (level, trader LL, prereq status incl. `failed`, faction, prestige, keys) + failCondition exclusivity sets | **Invariant tests: 510 tasks, 257 kappa, 102 lightkeeper**, known branch triads resolve |
+| M1.5 | Curated **story dataset** `data/story/*.json`: 10 chapters, stages, 4 endings, decision points w/ consequences, chapter↔trader-task links; seeded from verified wiki research | Schema-validated; every decision has `locks[]`/`unlocks[]` ending effects |
+| M1.6 | Graph builder: task DAG w/ gates (level, trader LL, prereq status incl. `failed`, faction, prestige, keys) + failCondition exclusivity sets | Active 1.1 regular invariants: **510 tasks, 257 Kappa, 7 Lightkeeper**, acyclic graph, known branch triads resolve; counts are versioned, not historical constants |
 
 ### M2 — State Engine `packages/state-engine`
 The player model. Local-first, per profile (PvP/PvE × account).
@@ -93,8 +152,8 @@ The player model. Local-first, per profile (PvP/PvE × account).
 | M2.4 | **Screenshot watcher** (T1): position+quaternion from filename; folder-creation re-arm (folder doesn't exist yet on this machine) | Emits position events paired with current map |
 | M2.5 | **XP estimator**: task XP (data) + raid-outcome heuristics + manual calibration points; confidence interval surfaced | Level estimate within ±1 level after calibration in test scenarios |
 | M2.6 | Manual + OCR-assisted capture (T2) for log-invisible state: hideout levels, trader rep, exact level | Hideout state updatable in < 60 s of user effort |
-| M2.7 | **TarkovTracker mirror** (optional): token import seed; debounced batched writes; epoch guards vs prestige resets; tolerate 401/outage/cascade divergence (reconcile via re-read) | Sync round-trip verified against a real .org account; zero data loss when API is down |
-| M2.8 | Raid journal: every raid (map, mode, duration, queue, outcome inference) persisted → feeds M7 insights | Journal row per raid in replay tests |
+| M2.7 | **TarkovTracker projection:** scheduled/on-demand reads, quota guards, reconciliation receipts; TarkovMonitor remains the only progress writer | Progress stays locally usable during API outages; no duplicate writes |
+| M2.8 | Raid journal: every raid (map, mode, duration, queue, outcome inference) persisted → feeds M7 insights; stale pre-start events cannot close a restored raid and invalid legacy durations are repaired or cleared | Journal row per raid in replay tests; no negative duration reaches analytics |
 
 ### M3 — Planner `packages/planner`
 The moat. Deterministic, testable, explainable.
@@ -102,7 +161,7 @@ The moat. Deterministic, testable, explainable.
 | Req | Requirement | Acceptance |
 |---|---|---|
 | M3.1 | Goal model: any subset of {Kappa, ending E, Lightkeeper, hideout targets, level N, custom task sets} | Goals compose without conflict; infeasible goals explained |
-| M3.2 | **Raid Director**: rolling ~5-raid horizon; each raid = (map, task batch, prep list); greedy + lookahead scored on tasks-closed + XP + unlock-criticality per expected hour; user weights (map preference/aversion, session length, risk) | Given a mid-game fixture profile, produces batches a strong player judges sane; **replan < 2 s** |
+| M3.2 | **Raid Director**: rolling ~5-raid horizon; each raid = (map, task batch, prep list); greedy + discounted one-raid lookahead ranks compatible active work by inspectable task value per expected raid. Task receipts separate completion, XP, downstream unlocks, and Kappa/LK facts from objective/review-grounded effort; route receipts expose immediate/follow-on utility, unlock timing, and relevant level thresholds | Given a mid-game fixture profile, produces explainable batches a strong player judges sane; every score is reconstructable from its receipt; a lower immediate candidate wins when it opens a demonstrably stronger next raid; **replan < 2 s** |
 | M3.3 | **XP/level simulator** along the plan; gate-stall detection (Collector@45, flea 25/30/35/40, trader LLs) | Correctly predicts stall in a constructed stall fixture |
 | M3.4 | **Foresight Guard**: warnings from failConditions exclusivity + story decision graph; blocking confirmations on irreversible choices | Every mutually-exclusive branch + every story decision emits a warning with consequence text |
 | M3.5 | **Quartermaster**: per-item cheapest acquisition (flea @ level-gate vs trader vs barter vs craft) with task-unlock awareness; craft-timer schedule; FIR-needs routed to planned raids w/ coordinates | Shopping list for next-N-raids with total cost; craft starts scheduled against plan timeline |
@@ -114,20 +173,21 @@ Claude over ground truth. Grounded, never guessing.
 | Req | Requirement | Acceptance |
 |---|---|---|
 | M4.1 | Tool-armed agent (Agent SDK): tools = state queries, solver calls, data lookups, wiki citations | Agent answers cite state/data; zero unsourced game facts in eval set |
-| M4.2 | NL goal intake → M3.1 goal model ("Kappa + Savior before prestige, hate Lighthouse") | Round-trips to correct goal + weights config |
+| M4.2 | NL goal intake → M3.1 goal model ("Kappa + Savior before prestige") | Round-trips to the correct goals and story guards without changing planner utility |
 | M4.3 | **Per-raid briefing**: map, batch order, keys/items to bring, decision warnings | Briefing < 200 words, generated < 10 s, factually consistent with plan |
 | M4.4 | **Event-driven replan**: raid-end log event → replan → notify (UI toast; optional n8n → Discord/phone) | Fires end-to-end on replayed logs |
-| M4.5 | **Learned weights**: adjust user weight vector from raid journal outcomes (accepted/completed/abandoned batches) | Weights drift toward observed behavior in simulation; always user-inspectable/overridable |
+| M4.5 | **Observed calibration proposals**: bounded, inspectable task/XP emphasis suggestions from sufficient reviewed evidence; never change map compatibility or auto-apply | Sparse evidence yields no change; every proposal has a rationale and requires confirmation |
 
 ### M5 — Surfaces `apps/web` + `apps/service`
 | Req | Requirement | Acceptance |
 |---|---|---|
 | M5.1 | Service daemon: hosts watchers, REST+WS API, serves web | Survives sleep/wake + game restarts; auto-starts option |
-| M5.2 | **Tonight's Plan** view (raid cards: batch, prep, warnings) | Primary screen usable at second-monitor glance distance |
+| M5.2 | **Raid Route** view (route receipt + raid cards: batch, prep, warnings) | Primary screen usable at second-monitor glance distance |
 | M5.3 | Goals dashboard: Kappa %, story/ending tracker (port tsx artifact), LK, hideout | Story tracker feature-parity with prior artifact v2 |
 | M5.4 | Quartermaster view (buy/barter/craft/FIR w/ prices) | One-screen pre-session shopping run |
-| M5.5 | Map view: live position (screenshot events) on tarkov.dev-style map; **spawn-aware route overlay** for tonight's batch (v1: waypoint straight-line/hand-authored graphs; navmesh = open question) | Position marker < 2 s after screenshot; route renders for batch objectives |
+| M5.5 | Map view: live position (screenshot events) on tarkov.dev-style map; **spawn-aware route overlay** for the selected batch (v1: waypoint straight-line/hand-authored graphs; navmesh = open question) | Position marker < 2 s after screenshot; route renders for batch objectives |
 | M5.6 | Between-raid cost instrumented (NSM counter-metric) | Time-in-app metric visible to us |
+| M5.7 | **Raid Workspace:** live operations during a raid; latest-completed review, Ledger, analytics, and adaptation between raids | One destination opens automatically on raid start/end; compact panel captures live pulses and edits the same latest-raid Review record as the full workspace ✅ |
 
 ### M6 — Environment & Meta (expanded scope)
 | Req | Requirement | Tier | Acceptance |
@@ -146,12 +206,14 @@ Claude over ground truth. Grounded, never guessing.
 | M7.4 | Net-worth trajectory + **goal-ETA** (`GET /api/insights/networth?goal=`) | ✅ built |
 | M7.5 | Per-raid **highlight index** (`GET /api/insights/highlights`) | ✅ built |
 | M7.6 | **Config↔outcome attribution** — settings-hash change vs survival/FPS, joined on connector-reading provenance (`GET /api/insights/attribution`) | ✅ built |
+| M7.7 | **Raid Ledger + Review:** versioned joined observations, honest capture coverage, atomic outcome/annotation capture, expected-vs-actual plan evidence, filters, and portable exports | ✅ built and live against the main profile |
+| M7.8 | **Route accuracy:** review coverage, plan-hit and objective-conversion denominators, progress yield, recent history, and smoothed recurring map/task bottlenecks | ✅ built; low-N evidence is labeled and never treated as planner proof |
 
 ### M8 — Platform
 | Req | Requirement | Acceptance |
 |---|---|---|
 | M8.1 | **Auto-update**: app self-update channel + data refresh cadence (prices 5-min-aligned; static on patch detect via version-in-log-path change) | New EFT version detected from log folder name → snapshot+diff prompted automatically |
-| M8.2 | Patch-drift sentinel: on new patch, run M1.4 wiki⟷API cross-validation + failing-invariant report | **Kord Breach readiness**: reshuffle surfaces as reviewable diff, not silent breakage |
+| M8.2 | Patch-drift sentinel: on new patch, stage data, diff both modes, run invariants, then explicitly promote | ✅ KORD BREACH 1.1 migration produced a reviewable diff and activated only after full typecheck/test/build validation |
 | M8.3 | Config, secrets (tokens), profiles (main + second account slot), logging | Fresh-machine setup < 10 min |
 
 ### M9 — Connectors `packages/connectors` (SPEC-8)
@@ -175,33 +237,119 @@ Efficient monitoring of *remote* data sources; sibling to M9. Cache + quota ledg
 | M10.4 | EFT wiki (MediaWiki, story) + tarkov.dev manager submit (opt-in, off) | ✅ built (submit registered but disabled; no submit route exposed) |
 
 ### M11 — Desktop App Shell `apps/desktop` (SPEC-9)
-Single installable Windows app (Electron): main spawns service+agent sidecars on bundled Node 26, renderer = the service's web UI.
+Single installable Windows app (Electron): main spawns service+agent sidecars on bundled Node 24+, renderer = the service's web UI.
 | Req | Requirement | Acceptance |
 |---|---|---|
-| M11.1 | Shell + sidecar lifecycle (health-gate, tray, single-instance, clean shutdown) | ✅ built (32 tests; bundled service boots to /api/health) |
-| M11.2 | Installer: `pnpm --filter @tac/desktop dist` → NSIS `.exe` (137MB, signed) | ✅ built (MSI deferred — WiX needs .ico + author) |
+| M11.1 | Shell + sidecar lifecycle (health-gate, tray, single-instance, clean shutdown) | ✅ built (34 tests; bundled service boots to /api/health) |
+| M11.2 | Installer: `corepack pnpm --filter @tac/desktop dist` → NSIS `.exe` | ✅ built (MSI deferred; signing remains a distribution concern) |
 | M11.3 | Auto-update channel (electron-updater; ties to M8.1) | ⏳ deferred |
+| M11.4 | Stream Deck control surface: loopback desktop bridge + first-party plugin for windows, Sync, live status, and pulse capture | ✅ built and locally linked (2026-08-02) |
 
 ## 3. Phase mapping (build order)
 
 | Phase | Modules | Exit criterion | Status |
 |---|---|---|---|
-| **P0 Foundation** | M1 complete; M8.2 skeleton | Invariants green on 1.0.6 snapshot; story dataset v1; wiki pipeline parsing | ✅ 2026-07-11 |
-| **P1 Planner MVP** | M3.1–M3.4; M5.1–M5.3 (seed state via M2.1 import/quiz) | **"Tonight's Plan" drives a real session** | ✅ 2026-07-11 (built + verified live; first real session pending) |
+| **P0 Foundation** | M1 complete; M8.2 skeleton | Versioned invariants green; story dataset v1; wiki pipeline parsing | ✅ 2026-07-11; revalidated on 1.1.0.0.46624 on 2026-08-03 |
+| **P1 Planner MVP** | M3.1–M3.4; M5.1–M5.3 (seed state via M2.1 import/quiz) | **Raid Route drives a real session** | ✅ live on Zoe; objective-aware effort and preparation validated 2026-07-30 |
 | **P2 Auto-state** | M2.2–M2.8; M3.5; M5.4 | State freshness ≥ 90% automatic | ✅ 2026-07-11 (58 real sessions backfilled: 118 raids / 115 quest events / 119 flea sales) |
 | **P3 Copilot** | M4.1–M4.4 | Raid-end → replan → briefing loop live | ✅ 2026-07-11 (live grounded briefing verified over agent-sdk) |
 | **P4 Environment** | M6, M7, M4.5, M5.5 | Settings/NVIDIA/perf + insights daily-driver | ✅ 2026-07-11 (M6.2 DRS *writes* deferred, recorded in SPEC-4) |
-| **P5 Edge** | T3 experiments (spawn vision — only after ToS re-validation), squad, seasonal, map route overlay, wiki⟷API drift automation (M1.4), snapshot `diff` CLI (M1.2) | Feature-flagged, individually approved | ⏳ open |
+| **P5 Edge** | squad, seasonal identity/source support, map route overlay, wiki⟷API drift automation (M1.4) | Feature-flagged, individually approved; seasonal cannot ship without an independently observable profile | ⏳ open (`diff` + explicit activation shipped) |
 | **P6 Coach & Distribution** | M9 connectors, M10 sources, M11 desktop shell/installer, "The Coach" data streams, UI elevation | Single installable app + efficient source layer + proactive coaching | 🚧 largely shipped (2026-07-16): M10 sources complete; M9 connectors + `game-config` writes, verb-first "Coach" IA, and the M11 NSIS desktop app built. Remaining: M9.5 DRS/audio writes, M9.6 plugin loader, M11.3 auto-update |
 
-## 4. Open questions (tracked, non-blocking)
+## 4. Forward backlog
 
-1. **Pathing data**: no public navmesh. Options: hand-authored waypoint graphs per map (start with your main maps), walkable-mask extraction from map tiles, or community data. Decide in P4/M5.5.
-2. ~~**Spawn recognition** (T3)~~ **RESOLVED 2026-07-11: parked.** Spawn-aware routing uses the first in-raid screenshot (T1) + tarkov.dev spawn-point matching. No vision models near the running game.
-3. **Second account** use: safe testbed for watcher/backfill QA and fresh-profile fixtures (T4 rules still absolute). Never for anything BSG could read as account misuse.
-4. Collector 41 vs 43 items / kappa 257 vs 261 — resolve during M1.4 cross-validation.
-5. Kord Breach seasonal profiles — schema slot exists (M2.1 per-profile); build when season mechanics are observable.
-6. n8n vs built-in notifier for M4.4 push — decide at P3.
+Long-term, high-value data collection is the center of the application.
+Planning, coaching, overlays, and streaming surfaces are consumers of the
+versioned Raid Ledger rather than independent product centers.
+
+**Raid chapter closeout (2026-08-01):** the full-app live and post-raid views
+are consolidated; review persistence, history, quality metrics, plan snapshots,
+and exports are complete. Remaining items below are new intelligence/capture
+domains, not unfinished Raid Workspace UI.
+
+The next development slice must deepen the between-raid decision loop. The
+narrow Stream Deck input/status surface is complete because it consumes proven
+Raid Workspace state; OBS and broad connector expansion remain parked.
+
+### Completed — mission execution (2026-08-01)
+
+1. ✅ **Objective feasibility model:** target counts, map, survival, distance,
+   time, weapon/equipment constraints, and review-confirmed personal history
+   produce an inspectable per-objective estimate. Calibration requires three
+   matching reviewed attempts and is off until the player enables it.
+2. ✅ **Loadout compatibility contract:** weapon/mod, compatible-ammo, worn
+   equipment, and forbidden-equipment requirements are surfaced before queue.
+   Ownership remains intentionally separate until inventory capture exists;
+   this project does not become Rat Scanner.
+3. ✅ **Plan outcomes:** Review records which raid-start planned objectives
+   advanced and preserves expected-versus-actual evidence in the Raid Ledger.
+   Plan Hit Rate and opt-in observed-effort calibration consume this evidence;
+   the underlying attempts remain inspectable. Review captures only outcome,
+   optional XP/duration, map-valid objectives, reusable tags, and notes.
+4. ✅ **Alternatives and confidence:** every selected raid can expose the next
+   two map/batch candidates, utility delta, estimated effort, expected raids
+   saved, constraint-driven confidence, sample count, and evidence freshness.
+
+### Next — personal coaching
+
+5. ✅ **Observed effort calibration:** Plan Hit Rate and per-objective/map
+   attempts come only from reviewed planned raids. Unreviewed raids are never
+   failures; applying personal pace is explicit and reversible.
+6. ✅ **Economy-aware preparation:** profile-scoped manual ownership (total +
+   FIR subset), budget, required-equipment replacement exposure, readiness,
+   and feasible craft visibility now turn the raw acquisition list into an
+   actionable shortage plan. No live-stash claim or Rat Scanner duplication.
+7. ✅ **Grounded briefing and debrief:** the agent assembles typed evidence
+   packets before narration. Briefings bind the selected plan, preparation,
+   economy, foresight, and progression receipt; debriefs bind the Raid Ledger,
+   captured plan, explicit Review, current progression receipt, and next
+   prepared action. The packet and source tags remain visible, and deterministic
+   prose is returned when the model is unavailable.
+8. ✅ **Progression-derived map utility:** preference sliders and map-cost
+   overrides are removed. Any-location objectives can fill a candidate raid;
+   map-bound objectives appear only on compatible maps, including historical
+   Reviews after EFT log aliases are resolved to tarkov.dev map IDs.
+9. ✅ **Route evidence scorecard:** the Raid Workspace measures review
+   coverage, raid plan hits, expected-objective conversion, and advances per
+   reviewed raid. Recent reviewed raids remain inspectable; repeated map/task
+   misses use Laplace-smoothed rates and low-sample warnings. Captured but
+   unreviewed raids and plans without actionable objectives are excluded from
+   performance denominators.
+10. ✅ **Patch resilience foundation:** snapshot downloads stage immutable data;
+    regular/PvE diffs and invariant checks precede explicit activation through
+    `data/snapshots/ACTIVE`. KORD BREACH 1.1 passed the full repository gate.
+11. **Season-profile source contract** *(updated 2026-08-04, research/13)*:
+    the identity half is answered — logs expose `Session mode: PvpSeason`, a
+    distinct seasonal profile id, and a dedicated season gateway; the
+    quarantine (SessionMode plane, windowed ingestion, receipts) is built and
+    tested. Remaining, gated on the ecosystem watchlist: (a) seasonal world
+    data — json.tarkov.dev serves a provisional `pvp-season` mode from an
+    unmerged upstream PR; stage it through the normal activate gate only after
+    it merges and carries real KORD content; (b) seasonal progression —
+    TarkovTracker has no third mode yet (in progress upstream) and
+    TarkovMonitor currently crashes on seasonal sessions (their #187); watch
+    for its fix and update the local install. First safe slice when data
+    lands: a capture-only seasonal raid ledger in a separate
+    `main-pvp-season` store — never reconciled with `main-regular`. Also
+    watch the Kappa/Collector rework: upstream `kappaRequired` flags (still
+    257) look stale against the announced LL4/Fence-3.0/level-40 rework; wiki
+    cross-validation (M1.4) should flag the reconciliation.
+
+### Later — separately gated domains
+
+12. Map pathing requires a public/community waypoint source or a small
+   hand-authored graph; no process memory, packet capture, or game automation.
+13. ✅ Stream Deck consumes already-proven app state through M11.4 and does not
+    drive core product design. OBS remains parked.
+14. NVIDIA/audio writes, plugins, auto-update, and alternate notifications each
+    require their own risk/maintenance case before implementation.
+
+Resolved/parked: spawn vision remains parked; the built-in desktop notification
+path replaces an n8n dependency; a second account is only a fixture/test source
+under the same absolute safety rules. Collector/Kappa counts are snapshot
+invariants and must be reported by version rather than forced to historical
+numbers.
 
 ## 5. Definition of done (per feature)
 

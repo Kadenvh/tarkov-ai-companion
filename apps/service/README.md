@@ -7,8 +7,8 @@ The local daemon (SPEC M5.1): one Fastify process that hosts the watchers, expos
 ## Run
 
 ```powershell
-pnpm --filter @tac/service start     # boot on http://127.0.0.1:3141 (REST + /ws)
-pnpm --filter @tac/service dev       # tsx watch mode
+corepack pnpm --filter @tac/service start     # boot on http://127.0.0.1:3141 (REST + /ws)
+corepack pnpm --filter @tac/service dev       # tsx watch mode
 ```
 
 First boot creates `data/local/config.json` (profiles, active profile, tokens) with a `main-regular` default. One SQLite file per profile appears under `data/local/profiles/`.
@@ -31,14 +31,14 @@ Run it as a logon task so the watchers are already tailing when the game launche
 
 ```powershell
 schtasks /Create /TN "TarkovCompanionService" /SC ONLOGON /RL LIMITED `
-  /TR "pwsh -WindowStyle Hidden -Command \"cd C:\Users\Kaden\tarkov-aim-lab; pnpm --filter @tac/service start\""
+  /TR "pwsh -WindowStyle Hidden -Command \"cd C:\tarkov-ai-companion; corepack pnpm service\""
 ```
 
 (or drop a shortcut with that command into `shell:startup`). The daemon survives sleep/wake and game restarts: watchers poll and re-arm on new log sessions/screenshot folders, and `SIGINT`/`SIGTERM` shut down cleanly (watchers stopped, metrics flushed, DB closed).
 
 ## Surface
 
-- **REST** — CONTRACTS §5.1–§5.5 verbatim, plus documented extensions (see [SPEC-6](../../docs/spec/SPEC-6.md)): `POST /api/state/backfill`, `POST /api/environment/perf/import`, `GET /api/insights/fingerprint`, `POST /api/notify`, `GET /api/metrics`, `POST /api/story/progress`.
+- **REST** — CONTRACTS §5 verbatim, including the Raid Ledger and mission-intelligence endpoints (`GET /api/mission`, explicit `POST /api/mission/calibration`), plus the documented environment/insight extensions.
 - **WS `/ws`** — hello frame `{type:"hello",payload:{profileKey}}`, then every state-engine event (§3 names verbatim) plus `plan.updated` and `notice`.
 - **Plan pipeline** — `state.changed` → 1.5 s debounce → rebuild → `plan.updated` broadcast (hash-gated, so no-op churn stays silent).
 - **Patch sentinel (M8.2)** — `patch.detected` from the log watcher → WS notice + `patchDetected` flag in `/api/health`.
@@ -47,8 +47,8 @@ schtasks /Create /TN "TarkovCompanionService" /SC ONLOGON /RL LIMITED `
 ## Test
 
 ```powershell
-pnpm --filter @tac/service typecheck
-pnpm --filter @tac/service test      # 51 tests, all inject/ephemeral-port based
+corepack pnpm --filter @tac/service typecheck
+corepack pnpm --filter @tac/service test      # 134 tests, all inject/ephemeral-port based
 ```
 
 Tests run against the real on-disk snapshot world, an in-memory profile DB, a temp data dir, and injected process-check/nvidia/agent/settings-dir fakes. Watchers are never started; nothing touches the real EFT install, Documents, or `data/local`.

@@ -20,6 +20,7 @@ import type {
   ConnectorHealth,
   ConnectorInfo,
   ConnectorsResponse,
+  ProgressionStatus,
   SourceStatusResponse,
   SourceStatusRow,
 } from "../api/types";
@@ -69,6 +70,8 @@ export function SourcesView(): ReactNode {
   const [sources, setSources] = useState<SourceStatusRow[]>([]);
   const [connectors, setConnectors] = useState<ConnectorInfo[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [progression, setProgression] = useState<ProgressionStatus | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   const load = async (): Promise<void> => {
     try {
@@ -82,8 +85,24 @@ export function SourcesView(): ReactNode {
       setConnectors(readConnectors(res));
     } catch {
       /* connectors table shows empty state */
+    }
+    try {
+      setProgression(await api.get<ProgressionStatus>("/api/state/progression-status"));
+    } catch {
+      /* progression card shows its unavailable state */
+    }
+    setLoaded(true);
+  };
+
+  const syncProgression = async (): Promise<void> => {
+    setSyncing(true);
+    try {
+      await api.post("/api/state/sync/tarkovtracker");
+      setProgression(await api.get<ProgressionStatus>("/api/state/progression-status"));
+    } catch {
+      /* client already surfaced the error */
     } finally {
-      setLoaded(true);
+      setSyncing(false);
     }
   };
 
@@ -102,6 +121,77 @@ export function SourcesView(): ReactNode {
         Remote data feeds (read-only, cache- and quota-disciplined) and local capability adapters
         (T0/T1 only — never the game process). Live health, refreshed as the service reports it.
       </p>
+
+      <div className="card">
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "start" }}>
+          <div>
+            <h3 style={{ marginTop: 0 }}>Progression authority</h3>
+            <p className="dim" style={{ marginBottom: 0 }}>
+              TarkovMonitor writes observed quest progress to TarkovTracker. The Companion reads and
+              reconciles that progress into its local planning projection.
+            </p>
+          </div>
+          <button
+            className="primary"
+            disabled={!progression?.configured || syncing}
+            onClick={() => void syncProgression()}
+          >
+            {syncing ? "Refreshing…" : "Refresh progress"}
+          </button>
+        </div>
+
+        {!progression ? (
+          <Empty>{loaded ? "Progression status unavailable." : "Loading progression status…"}</Empty>
+        ) : (
+          <div className="table-scroll" style={{ marginTop: 16 }}>
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Authority</th>
+                  <th>Write owner</th>
+                  <th>Last reconciled</th>
+                  <th>Schedule</th>
+                  <th>Differences resolved</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <Badge kind={progression.configured ? "live" : "warn"} dot>
+                      {progression.configured ? "TarkovTracker" : "not connected"}
+                    </Badge>
+                  </td>
+                  <td className="dim">TarkovMonitor</td>
+                  <td className="dim">
+                    {progression.reconciliation
+                      ? `${timeAgo(Date.parse(progression.reconciliation.observedAt))}${
+                          progression.reconciliation.fromCache ? " · cached" : ""
+                        }`
+                      : "never"}
+                  </td>
+                  <td className="dim">
+                    {progression.schedulerRunning
+                      ? `every ${fmtNumber(progression.syncMinutes)} min`
+                      : "manual"}
+                  </td>
+                  <td>
+                    {progression.reconciliation?.differences.total ? (
+                      <Badge kind="warn">
+                        {fmtNumber(progression.reconciliation.differences.total)} upstream values applied
+                      </Badge>
+                    ) : (
+                      <Badge kind="ok">none</Badge>
+                    )}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            {progression.lastError ? (
+              <p style={{ color: "var(--bad)", marginBottom: 0 }}>{progression.lastError}</p>
+            ) : null}
+          </div>
+        )}
+      </div>
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Sources (remote feeds)</h3>

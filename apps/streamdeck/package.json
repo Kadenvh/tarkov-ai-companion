@@ -1,0 +1,24 @@
+{
+  "name": "@tac/streamdeck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Native Stream Deck controls for Tarkov AI Companion",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "link": "streamdeck link com.vhtech.tac.sdPlugin",
+    "pack": "streamdeck pack com.vhtech.tac.sdPlugin --force"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^2.0.0"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.7.1",
+    "@types/node": "^26.1.1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

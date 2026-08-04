@@ -125,6 +125,116 @@ describe("insights routes (M7) + platform extensions", () => {
     expect(missing.raid).toBeNull();
   });
 
+  it("POST /api/insights/raids/:raidId/outcome records a manual outcome", async () => {
+    const app = await testApp();
+    seedRaid(app, { outcome: "unknown" });
+    const raidId = (await app.inject({ method: "GET", url: "/api/insights/highlights?limit=1" })).json().raids[0].raidId;
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/insights/raids/${raidId}/outcome`,
+      payload: { outcome: "survived" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().raid).toMatchObject({ id: raidId, outcome: "survived" });
+  });
+
+  it("records live raid pulses and rejects scoring between raids", async () => {
+    const app = await testApp();
+    const inactive = await app.inject({ method: "POST", url: "/api/raid/pulse", payload: { score: 3 } });
+    expect(inactive.statusCode).toBe(409);
+
+    app.tac.store.events.emit("raid.started", {
+      sid: "pulse-session",
+      map: "woods",
+      mode: "regular",
+      ts: new Date(Date.now() - 90_000).toISOString(),
+    });
+    const first = await app.inject({ method: "POST", url: "/api/raid/pulse", payload: { score: 2 } });
+    const second = await app.inject({ method: "POST", url: "/api/raid/pulse", payload: { score: 5 } });
+    expect(first.statusCode).toBe(200);
+    expect(second.json().samples.map((sample: { score: number }) => sample.score)).toEqual([2, 5]);
+    expect(second.json().sample.elapsedSec).toBeGreaterThanOrEqual(89);
+
+    const current = (await app.inject({ method: "GET", url: "/api/raid/pulse" })).json();
+    expect(current).toMatchObject({ active: true });
+    expect(current.samples).toHaveLength(2);
+
+    seedRaid(app, { sid: "pulse-session" });
+    const raidId = (await app.inject({ method: "GET", url: "/api/ledger" })).json().observations[0].id;
+    const linked = app.tac.store.db
+      .prepare("SELECT COUNT(*) n FROM raid_pulses WHERE raid_id = ?")
+      .get(raidId) as { n: number };
+    expect(linked.n).toBe(2);
+  });
+
+  it("GET /api/ledger joins automatic evidence and reports capture coverage", async () => {
+    const app = await testApp();
+    seedRaid(app, { outcome: "unknown" });
+    const raidId = (await app.inject({ method: "GET", url: "/api/insights/highlights?limit=1" })).json().raids[0].raidId;
+    app.tac.store.db.prepare(
+      "INSERT INTO positions (raid_id, map, x, y, z, filename, ts) VALUES (?, ?, 1, 2, 3, ?, ?)",
+    ).run(raidId, "bigmap", "capture.png", "2026-07-10T20:10:00.000");
+
+    const body = (await app.inject({ method: "GET", url: "/api/ledger" })).json();
+    expect(body.schemaVersion).toBe(1);
+    expect(body.coverage).toMatchObject({ raids: 1, decidedOutcomes: 0, withPositions: 1 });
+    expect(body.observations[0]).toMatchObject({
+      id: raidId,
+      schemaVersion: 1,
+      evidence: { positions: 1 },
+      annotation: null,
+    });
+  });
+
+  it("PUT /api/ledger/:raidId/annotation stores durable manual evidence", async () => {
+    const app = await testApp();
+    seedRaid(app);
+    const raidId = (await app.inject({ method: "GET", url: "/api/ledger" })).json().observations[0].id;
+    const res = await app.inject({
+      method: "PUT",
+      url: `/api/ledger/${raidId}/annotation`,
+      payload: {
+        raidXp: 7200,
+        notes: "Clean route through dorms",
+        tags: ["solo", "task"],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().observation.annotation).toMatchObject({
+      raidXp: 7200,
+      tags: ["solo", "task"],
+    });
+    expect(res.json().coverage).toMatchObject({ annotated: 1, annotationCoverage: 1 });
+  });
+
+  it("PUT /api/ledger/:raidId/review atomically stores outcome and coaching evidence", async () => {
+    const app = await testApp();
+    seedRaid(app, { outcome: "unknown" });
+    const raidId = (await app.inject({ method: "GET", url: "/api/ledger" })).json().observations[0].id;
+    const res = await app.inject({
+      method: "PUT",
+      url: `/api/ledger/${raidId}/review`,
+      payload: {
+        outcome: "died",
+        durationSec: 930,
+        raidXp: 3100,
+        notes: "Rotate earlier next time",
+        tags: ["solo", "night"],
+        objectivesAdvanced: ["objective-1"],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().observation).toMatchObject({
+      id: raidId,
+      outcome: "died",
+      annotation: {
+        objectivesAdvanced: ["objective-1"],
+        raidXp: 3100,
+      },
+    });
+    expect(res.json().coverage).toMatchObject({ decidedOutcomes: 1, annotated: 1, reviewBacklog: 0 });
+  });
+
   it("GET /api/metrics counts requests in-session and persists lifetime totals (M5.6)", async () => {
     const app = await testApp();
     await app.inject({ method: "GET", url: "/api/health" });

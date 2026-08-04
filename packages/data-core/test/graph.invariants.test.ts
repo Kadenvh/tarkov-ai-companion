@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { latestSnapshot, loadRaw, loadStrings, tr } from "../src/snapshot.js";
+import { loadRaw, loadStrings, snapshotRef, tr } from "../src/snapshot.js";
 import { parseTasks, type Task } from "../src/tasks.js";
 import { buildTaskGraph, exclusivitySets, validateGraph, type TaskGraph } from "../src/graph.js";
 
 /**
  * M1.6 invariants against the committed snapshot (SPEC P0 exit criterion).
- * Counts verified against live API + independent sources (kappaquests.com) on 2026-07-11.
+ * Counts verified against the staged 1.1.0 Kord Breach snapshot on 2026-08-03.
  */
 
 let tasks: Record<string, Task>;
@@ -15,13 +15,13 @@ const byName = (name: string) =>
   Object.values(tasks).find((t) => tr(strings, t.name) === name);
 
 beforeAll(() => {
-  const ref = latestSnapshot();
+  const ref = snapshotRef("1.1.0.0.46624");
   tasks = parseTasks(loadRaw(ref, "regular", "tasks"));
   strings = loadStrings(ref, "regular", "tasks");
   graph = buildTaskGraph(tasks);
 });
 
-describe("task graph invariants (1.0.6 snapshot)", () => {
+describe("task graph invariants (1.1.0 Kord Breach snapshot)", () => {
   it("has 510 tasks", () => {
     expect(Object.keys(tasks)).toHaveLength(510);
   });
@@ -30,8 +30,8 @@ describe("task graph invariants (1.0.6 snapshot)", () => {
     expect(Object.values(tasks).filter((t) => t.kappaRequired)).toHaveLength(257);
   });
 
-  it("has 102 lightkeeper-required tasks", () => {
-    expect(Object.values(tasks).filter((t) => t.lightkeeperRequired)).toHaveLength(102);
+  it("reflects the reworked 7-task Lightkeeper requirement set", () => {
+    expect(Object.values(tasks).filter((t) => t.lightkeeperRequired)).toHaveLength(7);
   });
 
   it("progression edges are acyclic and requirement refs resolve", () => {
@@ -66,7 +66,7 @@ describe("task graph invariants (1.0.6 snapshot)", () => {
   });
 
   it("PvE mode parses and differs only slightly in count", () => {
-    const ref = latestSnapshot();
+    const ref = snapshotRef("1.1.0.0.46624");
     const pve = parseTasks(loadRaw(ref, "pve", "tasks"));
     const count = Object.keys(pve).length;
     expect(count).toBeGreaterThan(490);

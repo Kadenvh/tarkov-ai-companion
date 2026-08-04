@@ -1,9 +1,7 @@
 /**
- * Debrief (M7 surface, formerly "Insights") — your raid journal, quantified and
- * framed as a post-raid after-action review: survival by map/hour/duration,
- * session rhythm, flea income sparkline, and the playstyle fingerprint. Every
- * metric carries the insights package's small-n honesty (n / lowConfidence)
- * inline. Data: GET /api/insights/{raids,economy,fingerprint}.
+ * Unified Raid Workspace — account-safe live operations plus the longitudinal
+ * Raid Ledger, post-raid review, personal analytics, and Coach adaptation.
+ * Every aggregate metric preserves the insights package's small-n honesty.
  */
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -20,27 +18,177 @@ import { mapDisplayName } from "../lib/maps";
 import { Badge, Empty } from "../components/common";
 import { BarChart, TimeSeries, type BarDatum, type TimeMarker } from "../components/charts";
 import { HighlightTimeline } from "../components/HighlightTimeline";
+import { RaidLedger } from "../components/RaidLedger";
+import { ThisRaidView } from "./ThisRaid";
+import { buildPlanVM, warningText } from "../lib/planView";
 import type {
   AttributionResponse,
+  CoachDebriefResponse,
   FingerprintResponse,
   HighlightsResponse,
   InsightsEconomyResponse,
   InsightsRaidsResponse,
+  MissionStatus,
   NetWorthGoalResponse,
   ProposeWeightsResponse,
+  ProgressionStatus,
+  RaidHighlights,
   WeightChange,
 } from "../api/types";
+
+function RouteAccuracy({ mission }: { mission: MissionStatus }): ReactNode {
+  const evidence = mission.evidence;
+  const awaitingReview = Math.max(0, evidence.plannedRaids - evidence.reviewedPlannedRaids);
+  const metric = (label: string, value: string, detail: string): ReactNode => (
+    <div className="ledger-metric" key={label}>
+      <span className="k">{label}</span>
+      <strong>{value}</strong>
+      <span className="dim">{detail}</span>
+    </div>
+  );
+  return (
+    <section className="card route-accuracy">
+      <div className="review-head">
+        <div><span className="eyebrow">Route evidence</span><h3>Is the plan producing progress?</h3></div>
+        <Badge kind={evidence.lowConfidence ? "warn" : "live"}>
+          {evidence.lowConfidence ? "collecting evidence" : "calibration ready"}
+        </Badge>
+      </div>
+      <div className="route-kpis">
+        {metric("Review coverage", fmtPct(evidence.reviewCoverage), `${evidence.reviewedPlannedRaids}/${evidence.plannedRaids} evaluable planned raids`)}
+        {metric("Raid plan hit", fmtPct(evidence.planHitRate), `${evidence.planHits}/${evidence.reviewedPlannedRaids} reviewed raids advanced planned work`)}
+        {metric("Objective conversion", fmtPct(evidence.objectiveHitRate), `${evidence.objectiveAdvances}/${evidence.objectiveOpportunities} expected objectives advanced`)}
+        {metric("Progress yield", evidence.averageAdvancesPerReviewedRaid?.toFixed(2) ?? "—", "planned objectives advanced per reviewed raid")}
+      </div>
+      <p className="sub route-quality-note">
+        Unreviewed raids are coverage gaps, never misses. Plans without a map-relevant objective are excluded.
+        {awaitingReview > 0 ? ` ${awaitingReview} captured planned raid${awaitingReview === 1 ? " is" : "s are"} awaiting review.` : " Coverage is current."}
+      </p>
+      {evidence.history.length > 0 ? (
+        <BarChart
+          title="Objective conversion by reviewed raid"
+          hue="primary"
+          unit="%"
+          height={170}
+          format={(value) => String(Math.round(value))}
+          data={evidence.history.map((raid): BarDatum => ({
+            label: `#${raid.raidId}`,
+            value: raid.objectiveHitRate * 100,
+            sub: `${mapDisplayName(raid.map)} · ${raid.objectivesAdvanced}/${raid.expectedObjectives}`,
+            ...(raid.hit ? {} : { tone: "warn" as const }),
+          }))}
+        />
+      ) : null}
+      {evidence.bottlenecks.length > 0 ? (
+        <div className="table-scroll" style={{ marginTop: 14 }}>
+          <table className="data">
+            <thead><tr><th>Recurring bottleneck</th><th>Kind</th><th className="num">Attempts</th><th className="num">Observed hit</th><th className="num">Smoothed</th></tr></thead>
+            <tbody>
+              {evidence.bottlenecks.map((row) => (
+                <tr key={`${row.kind}:${row.id}`}>
+                  <td>{row.kind === "map" ? mapDisplayName(row.name) : row.name} {row.lowConfidence ? <LowN low /> : null}</td>
+                  <td>{row.kind}</td>
+                  <td className="num">{row.attempts}</td>
+                  <td className="num">{row.advances}/{row.attempts} · {fmtPct(row.hitRate)}</td>
+                  <td className="num">{fmtPct(row.smoothedHitRate)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {awaitingReview > 0 ? <button onClick={() => document.getElementById("raid-ledger")?.scrollIntoView({ behavior: "smooth" })}>Review captured raids</button> : null}
+    </section>
+  );
+}
+
+function CoachDebrief({ raidId }: { raidId: number }): ReactNode {
+  const { api } = useApp();
+  const [result, setResult] = useState<CoachDebriefResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const generate = async (): Promise<void> => {
+    setLoading(true);
+    try { setResult(await api.post<CoachDebriefResponse>("/api/agent/debrief", { raidId })); }
+    finally { setLoading(false); }
+  };
+  return (
+    <div className="card review-hero">
+      <div className="review-head">
+        <div><span className="eyebrow">Grounded Coach</span><h3>Raid debrief</h3></div>
+        {result ? <Badge kind={result.generatedBy === "model" ? "live" : "warn"}>{result.generatedBy === "model" ? "narrated" : "deterministic"}</Badge> : null}
+      </div>
+      {result ? (
+        <>
+          <p className="sub">{result.debrief}</p>
+          <div className="mission-badges">
+            {result.sources.map((source) => <Badge key={source.id}>[{source.id}]</Badge>)}
+            {result.evidence.review ? <Badge kind="live">reviewed</Badge> : <Badge kind="warn">review needed</Badge>}
+          </div>
+          {result.evidence.review?.notes ? <p className="note">Your note: {result.evidence.review.notes}</p> : null}
+          {result.generatedBy === "deterministic" ? <p className="note">Model unavailable; this debrief is still grounded in the Raid Ledger and current plan.</p> : null}
+        </>
+      ) : <p className="sub">Compare the captured plan, observed outcome, your review, progression receipt, and the next prepared action.</p>}
+      <button className="primary" disabled={loading} onClick={() => void generate()}>{loading ? "Assembling evidence…" : result ? "Refresh debrief" : "Debrief this raid"}</button>
+    </div>
+  );
+}
 
 function LowN({ low }: { low?: boolean }): ReactNode {
   return low ? <Badge kind="warn">low n</Badge> : null;
 }
 
-/** Humanize a proposer weight key ("mapCost.customs" → "Map cost · Customs"). */
+function formatRaidDuration(seconds: number | null): string {
+  if (seconds === null) return "Unknown";
+  const minutes = Math.floor(seconds / 60);
+  const remainder = Math.round(seconds % 60);
+  return `${minutes}m ${String(remainder).padStart(2, "0")}s`;
+}
+
+function LatestRaidReview({ raid }: { raid: RaidHighlights }): ReactNode {
+  const evidenceCount = Math.max(0, raid.markers.length - 2);
+  return (
+    <div className="card review-hero">
+      <div className="review-head">
+        <div>
+          <span className="eyebrow">Latest completed raid</span>
+          <h3>{raid.map ? mapDisplayName(raid.map) : "Unknown map"}</h3>
+        </div>
+        <Badge kind={raid.outcome === "survived" ? "live" : raid.outcome === "died" ? "down" : "warn"}>
+          {raid.outcome}
+        </Badge>
+      </div>
+      <div className="review-stats">
+        <div className="stat">
+          <span className="k">Duration</span>
+          <span className="v mono">{formatRaidDuration(raid.durationSec)}</span>
+        </div>
+        <div className="stat">
+          <span className="k">Evidence</span>
+          <span className="v">{evidenceCount} captured event{evidenceCount === 1 ? "" : "s"}</span>
+        </div>
+        <div className="stat">
+          <span className="k">Ended</span>
+          <span className="v">{raid.endedAt ? new Date(raid.endedAt).toLocaleTimeString() : "Unknown"}</span>
+        </div>
+      </div>
+      <div className="raid-lifecycle review-lifecycle" aria-label="Completed raid lifecycle">
+        {["Menu", "Queued", "Loading", "In Raid"].map((stage) => (
+          <div className="raid-stage complete" key={stage}>
+            <span className="raid-stage-dot">✓</span>
+            <span>{stage}</span>
+          </div>
+        ))}
+        <div className="raid-stage active">
+          <span className="raid-stage-dot" />
+          <span>Review</span>
+        </div>
+      </div>
+      <HighlightTimeline raid={raid} />
+    </div>
+  );
+}
+
 function weightLabel(key: string): string {
-  if (key.startsWith("mapCost.")) {
-    const slug = key.slice("mapCost.".length).replace(/_/g, " ");
-    return `Map cost · ${mapDisplayName(slug)}`;
-  }
   switch (key) {
     case "task":
       return "Task weight";
@@ -113,7 +261,7 @@ function CoachAdaptation(): ReactNode {
       </h3>
       <p className="sub">
         How the Coach proposes to reweight your plan from your own journal — always your call to
-        apply. Feeds directly into Tonight&apos;s Plan.
+        apply. Feeds directly into Raid Route.
       </p>
 
       {offline ? (
@@ -204,8 +352,8 @@ function GoalEta({ goal }: { goal: GoalProjection }): ReactNode {
   );
 }
 
-export function DebriefView(): ReactNode {
-  const { api } = useApp();
+export function RaidWorkspaceView(): ReactNode {
+  const { api, plan, quartermaster, raidBanner } = useApp();
   const [raids, setRaids] = useState<ReturnType<typeof readInsightsRaids> | null>(null);
   const [economy, setEconomy] = useState<ReturnType<typeof readInsightsEconomy> | null>(null);
   const [fingerprint, setFingerprint] = useState<FingerprintResponse | null>(null);
@@ -213,6 +361,16 @@ export function DebriefView(): ReactNode {
   const [attribution, setAttribution] = useState<ReturnType<typeof readAttribution> | null>(null);
   const [highlights, setHighlights] = useState<ReturnType<typeof readHighlights> | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [progression, setProgression] = useState<ProgressionStatus | null>(null);
+  const [mission, setMission] = useState<MissionStatus | null>(null);
+  const latestCompletedRaid = highlights?.find((raid) => raid.endedAt !== null) ?? null;
+  const isRaidActive = raidBanner?.kind === "started";
+
+  const loadProgression = () =>
+    api
+      .get<ProgressionStatus>("/api/state/progression-status")
+      .then(setProgression)
+      .catch(() => undefined);
 
   useEffect(() => {
     void (async () => {
@@ -242,24 +400,106 @@ export function DebriefView(): ReactNode {
           .get<HighlightsResponse>("/api/insights/highlights?limit=6")
           .then((res) => setHighlights(readHighlights(res)))
           .catch(() => undefined),
+        loadProgression(),
+        api.get<MissionStatus>("/api/mission").then(setMission).catch(() => undefined),
       ];
       await Promise.all(jobs);
       setLoaded(true);
     })();
   }, [api]);
 
+  useEffect(() => {
+    const reload = () => void api.get<MissionStatus>("/api/mission").then(setMission).catch(() => undefined);
+    window.addEventListener("tac:review-saved", reload);
+    return () => window.removeEventListener("tac:review-saved", reload);
+  }, [api]);
+
+  useEffect(() => {
+    const reload = () =>
+      void api
+        .get<ProgressionStatus>("/api/state/progression-status")
+        .then(setProgression)
+        .catch(() => undefined);
+    window.addEventListener("tac:reconciled", reload);
+    return () => window.removeEventListener("tac:reconciled", reload);
+  }, [api]);
+
   const rhythm = raids?.rhythm ?? null;
+  const receipt = progression?.reconciliation ?? null;
+  const nextRaid = buildPlanVM(plan, quartermaster, mapDisplayName)?.raids[0] ?? null;
 
   return (
     <div>
       <div className="pagehead">
-        <h2>Debrief</h2>
-        <span className="count">after-action review</span>
+        <h2>Raid Workspace</h2>
+        <span className="count">operate · review · adapt</span>
       </div>
       <p className="sub">
-        Your raid journal, quantified — survival, rhythm, economy, and playstyle across every raid
-        the service has journaled.
+        Live operations while deployed; completed-raid evidence, outcomes, patterns, and coaching between raids.
       </p>
+
+      {isRaidActive ? <ThisRaidView embedded /> : null}
+
+      {latestCompletedRaid ? (
+        <><LatestRaidReview raid={latestCompletedRaid} /><CoachDebrief raidId={latestCompletedRaid.raidId} /></>
+      ) : null}
+
+      {mission ? <RouteAccuracy mission={mission} /> : null}
+
+      <RaidLedger />
+
+      {!isRaidActive ? <ThisRaidView embedded /> : null}
+
+      <div className="card-grid">
+        <div className="card">
+          <span className="eyebrow">What changed?</span>
+          <h3>Progress reconciliation</h3>
+          {receipt ? (
+            <>
+              <p className="sub">
+                {receipt.applied.tasks} task{receipt.applied.tasks === 1 ? "" : "s"},{" "}
+                {receipt.applied.objectives} objective
+                {receipt.applied.objectives === 1 ? "" : "s"} updated
+                {receipt.applied.level ? " · level updated" : ""}.
+              </p>
+              <span className="dim">
+                Checked {new Date(receipt.observedAt).toLocaleTimeString()}
+                {receipt.fromCache ? " from the local cache" : " against TarkovTracker"}.
+              </span>
+            </>
+          ) : (
+            <p className="sub dim">Sync once to create the first comparison receipt.</p>
+          )}
+        </div>
+
+        <div className="card">
+          <span className="eyebrow">Do this next</span>
+          {nextRaid ? (
+            <>
+              <h3>{nextRaid.mapName}</h3>
+              <p className="sub">
+                {nextRaid.tasks.map((task) => task.name).join(" · ") || "Flexible progression raid"}
+              </p>
+              {nextRaid.prep.length > 0 ? (
+                <p className="note">Prepare: {nextRaid.prep.map((item) => item.name).join(", ")}</p>
+              ) : null}
+              {nextRaid.warnings[0] ? (
+                <p className="note warn">{warningText(nextRaid.warnings[0])}</p>
+              ) : null}
+              <button
+                className="primary"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent("tac:navigate", { detail: "plan" }))
+                }
+              >
+                Open full plan
+              </button>
+            </>
+          ) : (
+            <p className="sub dim">No prepared raid is available yet.</p>
+          )}
+        </div>
+      </div>
 
       {loaded && !raids?.byMap.length && !rhythm && !economy?.income && !fingerprint ? (
         <Empty>
@@ -543,14 +783,14 @@ export function DebriefView(): ReactNode {
         </div>
       ) : null}
 
-      {highlights && highlights.length > 0 ? (
+      {highlights && highlights.length > 1 ? (
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Highlight reel</h3>
           <p className="sub">
             A clip guide for your recent raids — offsets from raid start, ready to scrub to in
             ShadowPlay / instant replay. Kill markers arrive with the kills log-parser.
           </p>
-          {highlights.map((h) => (
+          {highlights.slice(1).map((h) => (
             <HighlightTimeline key={h.raidId} raid={h} />
           ))}
         </div>

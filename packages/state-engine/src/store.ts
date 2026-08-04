@@ -1,10 +1,10 @@
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { GameMode } from "@tac/shared";
+import { GameMode, isGameMode } from "@tac/shared";
 import { dataLocalDir } from "@tac/data-core";
 import { openDatabase } from "./db.js";
-import { EngineEmitter, type RaidOutcome } from "./events.js";
+import { EngineEmitter, type EngineEventMap, type RaidOutcome } from "./events.js";
 import type { RaidDraft } from "./logs/raids.js";
 
 /**
@@ -97,6 +97,20 @@ export interface SourceQuotaPatch {
   resetsAt?: string;
 }
 
+export type RaidLifecycle =
+  | { event: "raid.started"; payload: EngineEventMap["raid.started"] }
+  | { event: "raid.ended"; payload: EngineEventMap["raid.ended"] };
+
+export interface RaidPulseRow {
+  id: number;
+  sessionKey: string;
+  sid: string | null;
+  raidId: number | null;
+  score: number;
+  elapsedSec: number;
+  ts: string;
+}
+
 /** Structurally satisfies @tac/planner's PlayerState input (planner is not a dependency). */
 export interface PlayerStateShape {
   gameMode: GameMode;
@@ -186,15 +200,73 @@ function nowIso(): string {
 }
 
 export class ProfileStore {
-  readonly events = new EngineEmitter();
+  readonly events: EngineEmitter;
 
   constructor(
     readonly profileKey: string,
     readonly db: DatabaseSync,
-  ) {}
+  ) {
+    this.events = new EngineEmitter((event, payload) => {
+      this.db
+        .prepare("INSERT INTO event_log (event, ts, payload) VALUES (?, ?, ?)")
+        .run(event, payload.ts, JSON.stringify(payload));
+    });
+  }
 
   close(): void {
     this.db.close();
+  }
+
+  latestRaidLifecycle(): RaidLifecycle | null {
+    const row = this.db
+      .prepare(
+        "SELECT event, payload FROM event_log WHERE event IN ('raid.started', 'raid.ended') ORDER BY id DESC LIMIT 1",
+      )
+      .get() as { event: RaidLifecycle["event"]; payload: string } | undefined;
+    if (!row) return null;
+    return { event: row.event, payload: JSON.parse(row.payload) } as RaidLifecycle;
+  }
+
+  recordRaidPulse(input: {
+    sessionKey: string;
+    sid: string | null;
+    score: number;
+    elapsedSec: number;
+    ts?: string;
+  }): RaidPulseRow {
+    const ts = input.ts ?? nowIso();
+    const result = this.db
+      .prepare(
+        `INSERT INTO raid_pulses (session_key, sid, score, elapsed_sec, ts)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(input.sessionKey, input.sid, input.score, input.elapsedSec, ts);
+    return this.getRaidPulse(Number(result.lastInsertRowid))!;
+  }
+
+  getRaidPulse(id: number): RaidPulseRow | null {
+    const row = this.db
+      .prepare("SELECT id, session_key, sid, raid_id, score, elapsed_sec, ts FROM raid_pulses WHERE id = ?")
+      .get(id) as {
+        id: number; session_key: string; sid: string | null; raid_id: number | null;
+        score: number; elapsed_sec: number; ts: string;
+      } | undefined;
+    return row ? {
+      id: row.id,
+      sessionKey: row.session_key,
+      sid: row.sid,
+      raidId: row.raid_id,
+      score: row.score,
+      elapsedSec: row.elapsed_sec,
+      ts: row.ts,
+    } : null;
+  }
+
+  listRaidPulses(sessionKey: string): RaidPulseRow[] {
+    const rows = this.db
+      .prepare("SELECT id FROM raid_pulses WHERE session_key = ? ORDER BY ts, id")
+      .all(sessionKey) as { id: number }[];
+    return rows.map((row) => this.getRaidPulse(row.id)!);
   }
 
   // -- meta -----------------------------------------------------------------
@@ -302,6 +374,17 @@ export class ProfileStore {
   }
   setWeights(weights: unknown): void {
     this.setMeta("weights", JSON.stringify(weights), "weights");
+  }
+
+  getPreparation<T = unknown>(): T | null {
+    return this.metaJson<T>("preparation");
+  }
+  setPreparation(preparation: unknown): void {
+    // Preparation affects only the on-demand Quartermaster projection, not the
+    // task plan, so avoid a redundant state.changed -> planner rebuild.
+    this.db
+      .prepare("INSERT INTO meta (key, value) VALUES ('preparation', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(JSON.stringify(preparation));
   }
 
   getLogCursor<T = unknown>(): T | null {
@@ -461,12 +544,57 @@ export class ProfileStore {
    * Returns the row id, or null when it was already journaled.
    */
   recordRaid(draft: RaidDraft, source: EventSource = "live", version: string | null = null): number | null {
+    // Defense in depth: a quarantined session plane (KORD seasonal / unknown
+    // mode) must never be journaled into a GameMode profile. Callers gate on
+    // isGameMode already; this backstop keeps the invariant local to the store.
+    if (!isGameMode(draft.mode)) return null;
     const dupe = draft.sid
-      ? this.db.prepare("SELECT id FROM raids WHERE sid = ?").get(draft.sid)
+      ? (this.db
+          .prepare("SELECT id, started_at, ended_at, duration_sec FROM raids WHERE sid = ?")
+          .get(draft.sid) as
+          | { id: number; started_at: string | null; ended_at: string | null; duration_sec: number | null }
+          | undefined)
       : this.db
-          .prepare("SELECT id FROM raids WHERE sid IS NULL AND map IS ? AND started_at IS ?")
-          .get(draft.map, draft.startedAt);
-    if (dupe) return null;
+          .prepare("SELECT id, started_at, ended_at, duration_sec FROM raids WHERE sid IS NULL AND map IS ? AND started_at IS ?")
+          .get(draft.map, draft.startedAt) as
+          | { id: number; started_at: string | null; ended_at: string | null; duration_sec: number | null }
+          | undefined;
+    if (dupe) {
+      const existingInvalid =
+        dupe.duration_sec === null ||
+        dupe.duration_sec < 0 ||
+        dupe.ended_at === null ||
+        (dupe.started_at !== null && dupe.ended_at < dupe.started_at);
+      const incomingValid =
+        draft.startedAt !== null &&
+        draft.endedAt !== null &&
+        draft.endedAt >= draft.startedAt &&
+        draft.durationSec !== null &&
+        draft.durationSec >= 0;
+      if (!existingInvalid || !incomingValid) return null;
+
+      this.db
+        .prepare(
+          `UPDATE raids SET map = ?, mode = ?, queued_at = ?, started_at = ?, ended_at = ?,
+           queue_sec = ?, duration_sec = ?, outcome = ?, source = ?, version = ? WHERE id = ?`,
+        )
+        .run(
+          draft.map,
+          draft.mode,
+          draft.queuedAt,
+          draft.startedAt,
+          draft.endedAt,
+          draft.queueSec,
+          draft.durationSec,
+          draft.outcome,
+          source,
+          version,
+          dupe.id,
+        );
+      this.changed("raid");
+      this.linkRaidPulses(dupe.id, draft.sid, draft.startedAt);
+      return dupe.id;
+    }
     const res = this.db
       .prepare(
         `INSERT INTO raids (sid, map, mode, queued_at, started_at, ended_at, queue_sec, duration_sec, outcome, source, version)
@@ -485,8 +613,20 @@ export class ProfileStore {
         source,
         version,
       );
+    const raidId = Number(res.lastInsertRowid);
+    this.linkRaidPulses(raidId, draft.sid, draft.startedAt);
     this.changed("raid");
-    return Number(res.lastInsertRowid);
+    return raidId;
+  }
+
+  private linkRaidPulses(raidId: number, sid: string | null, startedAt: string | null): void {
+    if (sid) {
+      this.db.prepare("UPDATE raid_pulses SET raid_id = ? WHERE raid_id IS NULL AND sid = ?").run(raidId, sid);
+    } else if (startedAt) {
+      this.db
+        .prepare("UPDATE raid_pulses SET raid_id = ? WHERE raid_id IS NULL AND session_key = ?")
+        .run(raidId, `start:${startedAt}`);
+    }
   }
 
   /** Record a flea sale (log ChatMessageReceived type 4). Idempotent on (item, amount, ts). */

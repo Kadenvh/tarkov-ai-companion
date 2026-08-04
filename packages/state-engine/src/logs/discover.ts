@@ -97,16 +97,18 @@ export function listSessionFolders(logsDir: string): SessionFolder[] {
 export interface SessionStreams {
   /** rotation counters sorted ascending (`_000`, `_001`, …) */
   application: string[];
+  output: string[];
   pushNotifications: string[];
 }
 
 /** Map a session folder's files to the streams we consume (substring match). */
 export function sessionStreams(sessionDir: string): SessionStreams {
-  const streams: SessionStreams = { application: [], pushNotifications: [] };
+  const streams: SessionStreams = { application: [], output: [], pushNotifications: [] };
   if (!existsSync(sessionDir)) return streams;
   for (const file of readdirSync(sessionDir).sort()) {
     if (!file.endsWith(".log")) continue;
     if (file.includes("application")) streams.application.push(join(sessionDir, file));
+    else if (file.includes(" output_")) streams.output.push(join(sessionDir, file));
     // "push-notifications" today, "notifications" pre-1.0 — substring survives both
     else if (file.includes("notifications")) streams.pushNotifications.push(join(sessionDir, file));
   }

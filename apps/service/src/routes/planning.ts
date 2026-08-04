@@ -2,6 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   buildAcquisitionPlan,
+  applyPreparationState,
+  EMPTY_PREPARATION_STATE,
   endingReachability,
   planXpGateStalls,
   resolveGoalTasks,
@@ -10,8 +12,19 @@ import {
   PlayerState,
   type ForesightFinding,
   type QuartermasterOptions,
+  type PreparationState,
 } from "@tac/planner";
-import { DEFAULT_HORIZON, MAX_HORIZON, GoalSchema, WeightsSchema, goalsOf, weightsOf } from "../plan.js";
+import {
+  DEFAULT_HORIZON,
+  EFFORT_MINIMUM_SAMPLES,
+  MAX_HORIZON,
+  GoalSchema,
+  WeightsSchema,
+  effortCalibrationEnabled,
+  goalsOf,
+  weightsOf,
+} from "../plan.js";
+import { missionEvidence } from "@tac/state-engine";
 import { decisionsForReachability, storyProgressOf } from "./core.js";
 import type { ServiceRuntime } from "../runtime.js";
 
@@ -21,6 +34,31 @@ const GoalsBody = z.object({
   goals: z.array(GoalSchema).min(1),
   weights: WeightsSchema.optional(),
 });
+
+const OwnedCountSchema = z
+  .object({
+    total: z.number().int().min(0).max(10_000),
+    fir: z.number().int().min(0).max(10_000),
+  })
+  .refine((value) => value.fir <= value.total, "FIR count cannot exceed total owned");
+
+const PreparationBody = z.object({
+  budgetRubles: z.number().int().min(0).max(10_000_000_000).nullable(),
+  maxLossRubles: z.number().int().min(0).max(10_000_000_000).nullable(),
+  owned: z.record(OwnedCountSchema),
+  ready: z.array(z.string().min(1).max(100)).max(10_000),
+});
+
+function preparationOf(rt: ServiceRuntime): PreparationState {
+  const parsed = PreparationBody.safeParse(rt.store.getPreparation());
+  if (!parsed.success) return EMPTY_PREPARATION_STATE;
+  const stored = rt.store.getPreparation<{ updatedAt?: unknown }>();
+  return {
+    schemaVersion: 1,
+    ...parsed.data,
+    updatedAt: typeof stored?.updatedAt === "string" ? stored.updatedAt : null,
+  };
+}
 
 const intQuery = (raw: unknown, fallback: number, max: number): number => {
   const n = Number(raw);
@@ -58,6 +96,41 @@ export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime)
     return rt.planner.get(horizon);
   });
 
+  app.get("/api/mission", async () => ({
+    calibrationEnabled: effortCalibrationEnabled(rt.store),
+    minimumSamples: EFFORT_MINIMUM_SAMPLES,
+    evidence: missionEvidence(rt.store.db, rt.world().mapName),
+  }));
+
+  app.post("/api/mission/calibration", async (req, reply) => {
+    const body = z.object({ enabled: z.boolean() }).safeParse(req.body);
+    if (!body.success) return reply.status(400).send({ error: "enabled must be a boolean" });
+    rt.store.setMeta("effortCalibrationEnabled", String(body.data.enabled), "mission.calibration");
+    return {
+      ok: true,
+      calibrationEnabled: body.data.enabled,
+      minimumSamples: EFFORT_MINIMUM_SAMPLES,
+      evidence: missionEvidence(rt.store.db, rt.world().mapName),
+    };
+  });
+
+  app.get("/api/preparation", async () => preparationOf(rt));
+
+  app.put("/api/preparation", async (req, reply) => {
+    const body = PreparationBody.safeParse(req.body);
+    if (!body.success) {
+      return reply.status(400).send({ error: body.error.issues[0]?.message ?? "invalid preparation" });
+    }
+    const value: PreparationState = {
+      schemaVersion: 1,
+      ...body.data,
+      ready: [...new Set(body.data.ready)].sort(),
+      updatedAt: new Date().toISOString(),
+    };
+    rt.store.setPreparation(value);
+    return value;
+  });
+
   app.get("/api/quartermaster", async (req) => {
     const raids = intQuery((req.query as Record<string, unknown>)["raids"], 5, MAX_HORIZON);
     const world = rt.world();
@@ -71,7 +144,8 @@ export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime)
         ? { hideoutLevels: Object.fromEntries(hideout.map((h) => [h.stationId, h.level])) }
         : {}),
     };
-    return buildAcquisitionPlan(world.graph, rt.market(), bundle.plan, state, opts);
+    const plan = buildAcquisitionPlan(world.graph, rt.market(), bundle.plan, state, opts);
+    return applyPreparationState(plan, preparationOf(rt));
   });
 
   app.get("/api/foresight", async () => {

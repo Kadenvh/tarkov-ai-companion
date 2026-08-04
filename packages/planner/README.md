@@ -5,9 +5,9 @@ The moat (SPEC module **M3**). Turns the world model + player state into per-rai
 ## Try it
 
 ```bash
-pnpm --filter @tac/planner exec tsx src/cli/demo.ts 1                  # Kappa plan from a fresh level-1 account
-pnpm --filter @tac/planner exec tsx src/cli/quartermaster-demo.ts 15   # shopping list for the next 5 Kappa raids
-pnpm --filter @tac/planner test
+corepack pnpm --filter @tac/planner exec tsx src/cli/demo.ts 1                  # Kappa plan from a fresh level-1 account
+corepack pnpm --filter @tac/planner exec tsx src/cli/quartermaster-demo.ts 15   # shopping list for the next 5 Kappa raids
+corepack pnpm --filter @tac/planner test
 ```
 
 ## Pieces
@@ -16,9 +16,13 @@ pnpm --filter @tac/planner test
 - `levels.ts` — `LevelCurve`: XP↔level over the 79-row tarkov.dev curve.
 - `availability.ts` — is a task doable now? Honors level/faction/prereqs (`complete`·`failed`·`active`)/lock-out. `blockedOnlyByLevel` powers stall detection.
 - `goals.ts` — goal → target tasks → full prerequisite closure. Goals: `kappa`, `lightkeeper`, `level`, `tasks`.
-- `director.ts` — **Raid Director**: classifies tasks (free / any-map / pinned), batches by map, scores by value/cost where value = tasks + XP + **criticality** (downstream goal tasks a task unlocks), replans over a rolling horizon.
+- `director.ts` — **Raid Director**: classifies tasks, derives map candidates from compatible active objectives, scores goal value/downstream unlocks/XP against effort, returns the next two ranked alternatives, and replans over a rolling horizon. Maps are outputs, not preference controls.
+- `effort.ts` — objective constraints and conservative effort baselines, optionally adjusted by review-confirmed per-objective/map evidence after the explicit sample floor.
 - `foresight.ts` — **Foresight Guard**: task-exclusivity warnings (completing X fails Y — escalates to `critical` when Y is a goal/Kappa/LK task) + story `endingReachability`.
 - `quartermaster.ts` — **Quartermaster (M3.5)**: collects every item the planned raids hand in / plant (giveItem, plantItem, non-duplicate findItem), enumerates routes (flea / trader cash / barter / craft / find-in-raid), picks the cheapest route FEASIBLE at the current level + trader LLs, and schedules crafts so outputs are ready before the raid that needs them. Output is CONTRACTS §7 `AcquisitionPlan`; every item carries machine-readable `reasons` (M3.6).
+- `preparation.ts` — applies explicit total/FIR ownership, readiness, budget,
+  and a replacement-loss limit to an acquisition plan. Produces shortages and
+  economy receipts without performing I/O or claiming a live stash feed.
 
 ## Quartermaster rules (grounded in 1.0.6 data)
 

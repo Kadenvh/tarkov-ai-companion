@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { AgentTool } from "./tools.js";
-import { BackendUnavailableError, DEFAULT_WEIGHTS, type AgentBackend, type ToolCallRecord } from "./types.js";
+import { BackendUnavailableError, type AgentBackend, type ToolCallRecord } from "./types.js";
 
 /**
  * ModelClient abstraction (M4.1): one interface, three backends.
@@ -156,8 +156,7 @@ export class ApiClient implements ModelClient {
         system: opts.system,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         messages: messages as any,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        tools: apiTools as any,
+        ...(apiTools.length > 0 ? { tools: apiTools } : {}),
         // forced tool_choice is incompatible with thinking, so adaptive
         // thinking is enabled only on non-forced calls.
         ...(forceName !== undefined
@@ -256,7 +255,9 @@ export class AgentSdkClient implements ModelClient {
         return { content: [{ type: "text" as const, text: outcome.result }], ...(outcome.ok ? {} : { isError: true }) };
       }),
     );
-    const server = sdk.createSdkMcpServer({ name: "tac", version: "1.0.0", tools: sdkTools });
+    const server = sdkTools.length > 0
+      ? sdk.createSdkMcpServer({ name: "tac", version: "1.0.0", tools: sdkTools })
+      : null;
 
     const history = opts.messages
       .map((m) => `${m.role === "user" ? "Player" : "Copilot"}: ${m.content}`)
@@ -271,7 +272,7 @@ export class AgentSdkClient implements ModelClient {
       prompt,
       options: {
         systemPrompt: opts.system,
-        mcpServers: { tac: server },
+        ...(server ? { mcpServers: { tac: server } } : {}),
         allowedTools: opts.tools.map((t) => `mcp__tac__${t.name}`),
         disallowedTools: BUILTIN_TOOLS_OFF,
         permissionMode: "dontAsk",
@@ -320,16 +321,10 @@ export class AgentSdkClient implements ModelClient {
 export interface MockOptions {
   /** Emit invalid args on the first forced-tool call (tests intake retry). */
   badFirstForcedCall?: boolean;
-  /** Produce an over-200-word briefing this many times (tests the word cap). */
-  longBriefings?: number;
 }
 
 interface PlanLike {
   raids?: { index: number; map: string; levelBefore?: number; levelAfter?: number; tasks?: { id: string; name: string; reasons?: string[] }[] }[];
-}
-interface QmLike {
-  items?: { name: string; count: number; fir?: boolean; route?: { kind?: string; detail?: string; totalCost?: number } }[];
-  totalRubles?: number;
 }
 interface ForesightLike {
   warnings?: {
@@ -364,11 +359,8 @@ export function unwrapPlan(raw: unknown): PlanLike {
 export class MockClient implements ModelClient {
   readonly backend: AgentBackend = "mock";
   private badCallSpent = false;
-  private longBriefingsLeft: number;
 
-  constructor(private readonly opts: MockOptions = {}) {
-    this.longBriefingsLeft = opts.longBriefings ?? 0;
-  }
+  constructor(private readonly opts: MockOptions = {}) {}
 
   async available(): Promise<{ ok: boolean }> {
     return { ok: true };
@@ -377,6 +369,18 @@ export class MockClient implements ModelClient {
   async complete(opts: CompleteOptions): Promise<CompleteResult> {
     const toolCalls: ToolCallRecord[] = [];
     const lastUser = [...opts.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+
+    // Grounded Coach narration receives a complete deterministic packet and
+    // intentionally has no tools. Echo the packet's fallback-worthy headline
+    // in tests; packet construction itself is covered independently.
+    if (lastUser.startsWith("COACH_EVIDENCE_PACKET")) {
+      const json = lastUser.slice(lastUser.indexOf("{"));
+      const evidence = JSON.parse(json) as { kind?: string; raidIndex?: number; map?: string; raid?: { id?: number; map?: string; outcome?: string }; next?: { map?: string } | null };
+      const text = evidence.kind === "briefing"
+        ? `Raid ${evidence.raidIndex}: ${evidence.map} [plan]. Preparation and warnings are grounded in the attached packet [preparation] [foresight].`
+        : `Raid ${evidence.raid?.id} on ${evidence.raid?.map}: ${evidence.raid?.outcome} [ledger].${evidence.next?.map ? ` Next: ${evidence.next.map} [plan].` : ""}`;
+      return { text, toolCalls };
+    }
 
     const call = async (name: string, args: Record<string, unknown> = {}): Promise<unknown> => {
       const tool = opts.tools.find((t) => t.name === name);
@@ -401,21 +405,6 @@ export class MockClient implements ModelClient {
       const outcome = await executeTool(tool, args, toolCalls);
       if (!outcome.ok) return { text: `Could not record goals: ${outcome.result}`, toolCalls };
       return { text: "Goals recorded (set via emit_goals).", toolCalls };
-    }
-
-    // Scenario: briefing
-    if (lastUser.startsWith("BRIEFING_REQUEST")) {
-      const raidIndex = Number(/raidIndex=(\d+)/.exec(lastUser)?.[1] ?? "1");
-      const plan = unwrapPlan(await call("get_plan"));
-      const qm = (await call("get_quartermaster")) as QmLike;
-      const foresight = (await call("get_foresight")) as ForesightLike;
-      await call("get_story");
-      let text = composeMockBriefing(raidIndex, plan, qm, foresight);
-      if (this.longBriefingsLeft > 0) {
-        this.longBriefingsLeft--;
-        text += ` ${"The map rotation favours patient play and the copilot pads this sentence deliberately to overflow the word budget for testing purposes only." .split(" ").join(" ")}`.repeat(20);
-      }
-      return { text, toolCalls };
     }
 
     // Scenario: multi-tool session plan — the headline grounded answer that
@@ -506,7 +495,7 @@ export class MockClient implements ModelClient {
 }
 
 /** Deterministic keyword extraction used by the mock's goals scenario. */
-export function parseGoalsFromText(text: string): { goals: unknown[]; weights: unknown; notes: string[] } {
+export function parseGoalsFromText(text: string): { goals: unknown[]; notes: string[] } {
   const lower = text.toLowerCase();
   const goals: unknown[] = [];
   if (lower.includes("kappa")) goals.push({ type: "kappa" });
@@ -515,48 +504,13 @@ export function parseGoalsFromText(text: string): { goals: unknown[]; weights: u
   if (level) goals.push({ type: "level", level: Number(level[1]) });
   if (goals.length === 0) goals.push({ type: "kappa" });
 
-  const mapCost: Record<string, number> = {};
-  for (const m of lower.matchAll(/(?:hate|avoid|dread)\s+([a-z-]+)/g)) mapCost[m[1]!] = 1.5;
-  for (const m of lower.matchAll(/(?:love|prefer|enjoy)\s+([a-z-]+)/g)) mapCost[m[1]!] = 0.75;
-
   const notes: string[] = [];
   if (/savior|saviour|ending/.test(lower)) {
     notes.push(
       "Story-ending guard: the Savior ending must stay reachable — foresight will flag any decision or task that locks it before prestige.",
     );
   }
-  return { goals, weights: { ...DEFAULT_WEIGHTS, mapCost }, notes };
-}
-
-function composeMockBriefing(raidIndex: number, plan: PlanLike, qm: QmLike, foresight: ForesightLike): string {
-  const raid = plan.raids?.find((r) => r.index === raidIndex) ?? plan.raids?.[0];
-  if (!raid) return "No planned raid found (get_plan returned an empty plan).";
-  const batch = (raid.tasks ?? [])
-    .slice(0, 4)
-    .map((t) => `${t.name}${t.reasons?.[0] ? ` — ${t.reasons[0]}` : ""}`)
-    .join("; then ");
-  const bring = (qm.items ?? [])
-    .slice(0, 4)
-    .map((i) => `${i.count}x ${i.name}${i.route?.kind ? ` (${i.route.kind}${i.route.totalCost !== undefined ? `, ${i.route.totalCost} roubles` : ""})` : ""}`)
-    .join(", ");
-  const warnings = (foresight.warnings ?? [])
-    .slice(0, 2)
-    .map((w) =>
-      w.kind === "xp-gate"
-        ? (w.message ?? `level gate on ${w.task?.name ?? "a task"}`)
-        : `completing ${w.completing?.name ?? "a task"} fails ${w.fails?.map((f) => f.name).join(", ") ?? "another task"}`,
-    )
-    .join("; ");
-  const parts = [
-    `Raid ${raid.index} (get_plan): ${raid.map}.`,
-    batch ? `Batch order: ${batch}.` : "No batched tasks.",
-    bring ? `Bring (get_quartermaster): ${bring}.` : "Nothing to bring.",
-    warnings ? `Warnings (get_foresight): ${warnings}.` : "No irreversibility warnings (get_foresight).",
-  ];
-  if (raid.levelBefore !== undefined && raid.levelAfter !== undefined) {
-    parts.push(`Level ${raid.levelBefore} into the raid, ${raid.levelAfter} after.`);
-  }
-  return parts.join(" ");
+  return { goals, notes };
 }
 
 // ---------------------------------------------------------------------------

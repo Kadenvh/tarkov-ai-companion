@@ -7,8 +7,8 @@ Personal insights (SPEC module **M7**): raid analytics, economy tracking, and th
 ## How to test
 
 ```bash
-pnpm --filter @tac/insights typecheck
-pnpm --filter @tac/insights test    # 31 tests over a hand-computed synthetic fixture DB
+corepack pnpm --filter @tac/insights typecheck
+corepack pnpm --filter @tac/insights test    # 51 tests over synthetic fixture DBs
 ```
 
 ## Small-n honesty (applies to everything)
@@ -44,7 +44,7 @@ Guarantees: **deterministic** (same DB → byte-identical JSON; keys sorted, val
 
 | Feature | Definition |
 |---|---|
-| `map_share_<slug>` | Share (0–1) of all journaled raids on that map — revealed map preference (one feature per map seen; `mapSlug()` slugs names). |
+| `map_share_<slug>` | Descriptive share (0–1) of all journaled raids on that map (one feature per map seen; `mapSlug()` slugs names). It does not override progression-derived map utility. |
 | `survival_rate` | survived/(survived+died); 0 when nothing decided yet. |
 | `median_raid_duration_sec` | Median `duration_sec` — pace proxy (low = rusher/task-rat, high = slow looter). |
 | `raids_per_session` | Mean raids per session — informs plan-horizon sizing. |

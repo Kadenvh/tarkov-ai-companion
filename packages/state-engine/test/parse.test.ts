@@ -115,4 +115,26 @@ describe("application log semantic parsing (real sessions)", () => {
     expect(normalizeMode("Pve")).toBe("pve");
     expect(normalizeMode("Regular")).toBe("regular");
   });
+
+  it("normalizes the KORD seasonal mode and fails closed on unknown modes (never regular)", () => {
+    expect(normalizeMode("PvpSeason")).toBe("pvp-season");
+    // an unrecognized future mode must quarantine, not alias onto the main profile
+    expect(normalizeMode("PveSeason")).toBe("unknown");
+    expect(normalizeMode("")).toBe("unknown");
+    const ev = parseEntry({
+      ts: "2026-08-04T00:34:21.826",
+      version: "1.1.0.0.46624",
+      level: "Info",
+      channel: "application",
+      message: "Session mode: PvpSeason",
+    });
+    expect(ev).toEqual({ kind: "sessionMode", mode: "pvp-season", ts: "2026-08-04T00:34:21.826" });
+  });
+
+  it("detects the 1.0.6.5 results-scene unload as a post-raid marker", () => {
+    const events = parseLogFileText(
+      "2026-07-30 09:53:49.137|1.0.6.5.46221|Warn|output|Unloading the last loaded scene Assets/Scenes/UI/SessionEndUIScene.unity(build index: 50), is not supported.\n",
+    );
+    expect(events).toEqual([{ kind: "postRaid", ts: "2026-07-30T09:53:49.137" }]);
+  });
 });

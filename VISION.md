@@ -19,8 +19,8 @@ Tarkov is the deepest progression game ever shipped, and its tooling ecosystem i
 - Quartermaster: plan-tied buy/barter/craft/find lists, craft-timer scheduling, FIR routing
 
 **Personal intelligence**
-- User-specific data & insights: raid history, survival by map/time/loadout, economy & net-worth curves, playstyle fingerprint
-- AI-driven weights for everything — map preference, risk tolerance, session length, pace — learned from your outcomes, not hardcoded
+- User-specific data & insights: raid history, survival by map/time, economy & net-worth curves, playstyle fingerprint
+- Progression-derived utility: compatible active objectives, downstream unlocks, Kappa/Lightkeeper relevance, branching, difficulty, and reviewed personal effort determine the map — taste never overrides valuable work
 - Every recommendation personalized and explained with receipts
 
 **Environment intelligence**
@@ -47,7 +47,7 @@ Tarkov is the deepest progression game ever shipped, and its tooling ecosystem i
 
 1. **Grounded > generative.** The AI never freelances game facts. Solver + data are ground truth; the model narrates and adapts.
 2. **No gaps, but no rebuilds.** If the ecosystem already does it well (prices, maps, scanners), we integrate it. We build only what doesn't exist.
-3. **Local-first.** Your state, your machine, your data. Cloud services are mirrors and enrichments, never the system of record.
+3. **Local-first intelligence.** TarkovTracker is authoritative for current progression; the local event ledger is authoritative for supplemental evidence, analysis, preferences, and planning. Cloud services never own the Coach's personal model.
 4. **Safe > clever.** Read-only on everything the game writes. No memory, no injection, no input automation — ever. Gray-zone features ship feature-flagged and default-off. We keep the account.
 5. **Honest ceilings.** If the data can't support a feature (logs don't contain hideout state), we say so and design the best legitimate approximation — we don't pretend.
 6. **Progression is the product.** Every feature must move the player toward a goal faster or make the next session smarter. Delight is measured in saved raids.

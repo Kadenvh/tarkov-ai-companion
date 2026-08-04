@@ -20,14 +20,15 @@ import {
   openProfile,
   LogWatcher,
   ScreenshotWatcher,
-  TarkovTrackerMirror,
   findLogsDir,
   detectInstallDir,
   type PumpSummary,
   type ProfileStore,
-  type TrackerMirrorStatus,
   type TarkovTrackerApplyCounts,
   type TarkovTrackerProgress,
+  listRaids,
+  saveRaidPlanSnapshot,
+  type RaidPlanSnapshot,
 } from "@tac/state-engine";
 import { isEftRunning, type NvidiaSmiRunner } from "@tac/environment";
 import type { ConnectorRegistry } from "@tac/connectors";
@@ -43,8 +44,14 @@ import { Metrics } from "./metrics.js";
 import { WsHub } from "./ws.js";
 import { PlanPipeline } from "./plan.js";
 import { TrackerSyncScheduler } from "./tracker-sync.js";
+import {
+  createReconciliation,
+  findProgressDifferences,
+  type ProgressReconciliation,
+} from "./progression-source.js";
 import { TelemetryScheduler, TelemetrySampler } from "./telemetry.js";
 import { buildConnectorRegistry, buildSourceRegistry, type SourceQuotaSeed } from "./registries.js";
+import { resolveMapId } from "./map-identity.js";
 
 /** Default minutes between scheduled TarkovTracker read syncs (config override wins). */
 export const DEFAULT_TRACKER_SYNC_MINUTES = 10;
@@ -67,6 +74,7 @@ export interface TarkovTrackerSyncResult {
   quota?: QuotaState;
   reason?: "no-token" | "no-source" | "quota-low" | "quota-exhausted" | "unauthorized" | "unreachable";
   error?: string;
+  reconciliation?: ProgressReconciliation;
 }
 
 /**
@@ -206,10 +214,14 @@ export class ServiceRuntime {
   /** ISO timestamp of the last on-demand sync (for the UI's "last synced" readout). */
   lastSyncAt: string | null = null;
   private unbindPatch: (() => void) | null = null;
-  private mirror: TarkovTrackerMirror | null = null;
+  private unbindLedgerCapture: (() => void) | null = null;
+  private activePlanSnapshot: { sid: string | null; snapshot: RaidPlanSnapshot } | null = null;
   private trackerScheduler: TrackerSyncScheduler | null = null;
   private readonly trackerSyncIntervalMs: number;
   private readonly trackerSyncOnStart: boolean;
+  private lastProgressAttemptAt: string | null = null;
+  private lastProgressError: string | null = null;
+  private lastReconciliation: ProgressReconciliation | null = null;
 
   constructor(opts: RuntimeOptions) {
     this.dataDir = opts.dataDir;
@@ -266,6 +278,7 @@ export class ServiceRuntime {
         }),
     });
     this.planner.bind();
+    this.bindLedgerCapture();
     const telemetrySampler = new TelemetrySampler(
       this.nvidiaRunner ? { smiRunner: this.nvidiaRunner } : {},
     );
@@ -276,36 +289,8 @@ export class ServiceRuntime {
       ...(opts.telemetryIdleTimeoutMs !== undefined ? { idleTimeoutMs: opts.telemetryIdleTimeoutMs } : {}),
     });
     this.bindPatchSentinel();
-    this.restartMirror();
     this.restartTrackerSync();
     if (this.watch) this.startWatchers();
-  }
-
-  /**
-   * (Re)start the TarkovTracker mirror (M2.7) from the configured token. No
-   * token → mirror stays off. Called at boot, after token import, on profile
-   * switch.
-   *
-   * READ-MOSTLY STANCE (SPEC-8): the outbound WRITE push (local quest
-   * completions → `.org`) only attaches when `config.tarkovTrackerWrites` is
-   * explicitly enabled. It is OFF by default because Kaden runs TarkovMonitor,
-   * which owns the write path — pushing here too would double-spend the shared
-   * 100/day write quota (research/02 §4/§6). The mirror is still constructed so
-   * `/api/health` can report token/connection status; the read feed is the
-   * scheduled sync, not this mirror.
-   */
-  restartMirror(): void {
-    this.mirror?.stop();
-    this.mirror = null;
-    const token = this.config.tarkovTrackerToken;
-    if (!token) return;
-    this.mirror = new TarkovTrackerMirror(this.store, { token, fetchImpl: this.fetchImpl });
-    if (this.config.tarkovTrackerWrites === true) this.mirror.attach();
-  }
-
-  /** Mirror status for /api/health (null = no token configured). */
-  mirrorStatus(): TrackerMirrorStatus | null {
-    return this.mirror?.status ?? null;
   }
 
   /**
@@ -357,6 +342,7 @@ export class ServiceRuntime {
    * omit it (on-demand route) to read unless the budget is a hard 0.
    */
   async syncTarkovTracker(opts: { quotaFloor?: number } = {}): Promise<TarkovTrackerSyncResult> {
+    this.lastProgressAttemptAt = new Date().toISOString();
     if (!this.config.tarkovTrackerToken) return { ok: false, reason: "no-token" };
     const source = this.sources.get("tarkovtracker");
     if (!source) return { ok: false, reason: "no-source" };
@@ -372,7 +358,23 @@ export class ServiceRuntime {
 
     try {
       const reading = await source.fetch<TarkovTrackerProgress>(TARKOVTRACKER_PROGRESS_REQUEST);
+      const differences = findProgressDifferences(this.store, reading.data);
       const result = this.store.importTarkovTracker(reading.data);
+      const reconciliation = createReconciliation(result.applied, differences, reading.fromCache);
+      this.lastReconciliation = reconciliation;
+      // A no-op sync mutates nothing and emits no state.changed (store contract):
+      // persist the receipt only when its substance (not observedAt) changed.
+      const substance = JSON.stringify({ ...reconciliation, observedAt: null });
+      const stored = this.store.getMeta("lastProgressReconciliation");
+      const storedSubstance = stored ? JSON.stringify({ ...JSON.parse(stored), observedAt: null }) : null;
+      if (substance !== storedSubstance) {
+        this.store.setMeta(
+          "lastProgressReconciliation",
+          JSON.stringify(reconciliation),
+          "tarkovtracker.reconciliation",
+        );
+      }
+      this.lastProgressError = null;
       const quota = source.quota?.();
       if (quota !== undefined) this.persistSourceQuota("tarkovtracker", quota);
       return {
@@ -381,9 +383,11 @@ export class ServiceRuntime {
         changed: result.changed,
         progress: result.progress,
         fromCache: reading.fromCache,
+        reconciliation,
         ...(quota !== undefined ? { quota } : {}),
       };
     } catch (err) {
+      this.lastProgressError = err instanceof Error ? err.message : String(err);
       const quota = source.quota?.();
       if (quota !== undefined) this.persistSourceQuota("tarkovtracker", quota);
       const q = quota !== undefined ? { quota } : {};
@@ -392,6 +396,77 @@ export class ServiceRuntime {
         return { ok: false, reason: "unauthorized", error: err.message, ...q };
       return { ok: false, reason: "unreachable", error: err instanceof Error ? err.message : String(err), ...q };
     }
+  }
+
+  private bindLedgerCapture(): void {
+    this.unbindLedgerCapture?.();
+    const started = (payload: { sid: string | null; map: string | null; ts: string }): void => {
+      const bundle = this.planner.get();
+      const mapId = resolveMapId(this.world(), payload.map);
+      const plannedRaid = bundle.plan.raids.find((raid) => raid.map === mapId) ?? bundle.plan.raids[0];
+      if (!plannedRaid) return;
+      this.activePlanSnapshot = {
+        sid: payload.sid,
+        snapshot: {
+          hash: bundle.hash,
+          capturedAt: payload.ts,
+          map: plannedRaid.map,
+          tasks: plannedRaid.tasks.map((task) => ({
+            taskId: task.id,
+            name: task.name,
+            targets: task.targets.filter((target) => target.maps.length === 0 || target.maps.includes(plannedRaid.map)).map((target) => ({
+              objectiveId: target.id,
+              description: target.description,
+              current: target.current,
+              target: target.target,
+            })),
+          })),
+        },
+      };
+    };
+    const ended = (payload: { sid: string | null }): void => {
+      const active = this.activePlanSnapshot;
+      if (!active || (active.sid && payload.sid && active.sid !== payload.sid)) return;
+      const raid = listRaids(this.store.db, { limit: 10 }).find((row) =>
+        payload.sid ? row.sid === payload.sid : row.startedAt === active.snapshot.capturedAt,
+      );
+      if (raid) saveRaidPlanSnapshot(this.store.db, raid.id, active.snapshot);
+      this.activePlanSnapshot = null;
+    };
+    this.store.events.on("raid.started", started);
+    this.store.events.on("raid.ended", ended);
+    this.unbindLedgerCapture = () => {
+      this.store.events.off("raid.started", started);
+      this.store.events.off("raid.ended", ended);
+    };
+  }
+
+  progressionStatus(): {
+    configured: boolean;
+    schedulerRunning: boolean;
+    syncMinutes: number;
+    lastAttemptAt: string | null;
+    lastError: string | null;
+    reconciliation: ProgressReconciliation | null;
+  } {
+    if (this.lastReconciliation === null) {
+      const persisted = this.store.getMeta("lastProgressReconciliation");
+      if (persisted !== null) {
+        try {
+          this.lastReconciliation = JSON.parse(persisted) as ProgressReconciliation;
+        } catch {
+          // Ignore malformed legacy receipts.
+        }
+      }
+    }
+    return {
+      configured: Boolean(this.config.tarkovTrackerToken),
+      schedulerRunning: this.trackerSyncRunning(),
+      syncMinutes: this.trackerSyncIntervalMs / 60_000,
+      lastAttemptAt: this.lastProgressAttemptAt,
+      lastError: this.lastProgressError,
+      reconciliation: this.lastReconciliation,
+    };
   }
 
   /** Fold a source's current budget into `source_quota` (best-effort; never throws). */
@@ -613,8 +688,8 @@ export class ServiceRuntime {
     this.metrics.attachStore(this.store); // flushes to the previous store first
     previous.close();
     this.planner.retarget(this.world(entry.gameMode), this.store);
+    this.bindLedgerCapture();
     this.bindPatchSentinel();
-    this.restartMirror();
     // Reseed the M10 quota ledger from the new profile's persisted budget, then
     // (re)start the read feed against it.
     this.rebuildSources();
@@ -630,10 +705,9 @@ export class ServiceRuntime {
     this.telemetry.stop();
     this.trackerScheduler?.stop();
     this.trackerScheduler = null;
-    await this.mirror?.flush(); // drain queued tracker writes before shutdown
-    this.mirror?.stop();
-    this.mirror = null;
     this.planner.stop();
+    this.unbindLedgerCapture?.();
+    this.unbindLedgerCapture = null;
     this.hub.unbindStore();
     this.unbindPatch?.();
     this.unbindPatch = null;

@@ -1,5 +1,5 @@
 /**
- * Tonight's Plan (M5.2) — the default, glance-distance view. Raid cards built
+ * Raid Route (M5.2) — the default, glance-distance view. Raid cards built
  * by lib/planView.ts from GET /api/plan + GET /api/quartermaster; live via
  * WS plan.updated (store refetches) and raid.started/ended (banner in App).
  */
@@ -10,7 +10,61 @@ import { buildPlanVM, warningText, type RaidCardVM } from "../lib/planView";
 import { mapDisplayName } from "../lib/maps";
 import { fmtRubles, timeAgo } from "../lib/format";
 import { Badge, Empty } from "../components/common";
-import type { AcquisitionItem } from "../api/types";
+import type { AcquisitionItem, CoachBriefingResponse, PlannedRaidTask } from "../api/types";
+
+function TaskValue({ task }: { task: PlannedRaidTask }): ReactNode {
+  if (!task.value) return null;
+  const value = task.value;
+  const goals = value.requiredFor
+    .filter((goal) => goal !== "goal-path")
+    .map((goal) => goal === "lightkeeper" ? "Lightkeeper" : "Kappa");
+  return (
+    <details className="value-receipt">
+      <summary>
+        Task value {value.total.toFixed(2)} · {value.effortAdjusted.toFixed(2)} per expected raid
+      </summary>
+      <div className="value-components">
+        <span>Completion <strong>+{value.components.completion.toFixed(2)}</strong></span>
+        <span>{value.experience.toLocaleString()} XP <strong>+{value.components.experience.toFixed(2)}</strong></span>
+        <span>{value.downstreamGoalTasks} downstream <strong>+{value.components.progression.toFixed(2)}</strong></span>
+      </div>
+      {goals.length > 0 ? <div className="task-reasons">Required for {goals.join(" + ")}</div> : null}
+      {value.directUnlocks.length > 0 ? (
+        <div className="task-reasons">Directly unlocks {value.directUnlocks.map((unlock) => unlock.name).join(" · ")}</div>
+      ) : null}
+    </details>
+  );
+}
+
+function CoachBriefing({ raidIndex }: { raidIndex: number }): ReactNode {
+  const { api } = useApp();
+  const [result, setResult] = useState<CoachBriefingResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const generate = async (): Promise<void> => {
+    setLoading(true);
+    try { setResult(await api.post<CoachBriefingResponse>("/api/agent/briefing", { raidIndex })); }
+    finally { setLoading(false); }
+  };
+  return (
+    <div className="card">
+      <div className="review-head">
+        <div><span className="eyebrow">Grounded Coach</span><h3>Pre-raid briefing</h3></div>
+        {result ? <Badge kind={result.generatedBy === "model" ? "live" : "warn"}>{result.generatedBy === "model" ? "narrated" : "deterministic"}</Badge> : null}
+      </div>
+      {result ? (
+        <>
+          <p className="sub">{result.briefing}</p>
+          <div className="mission-badges">
+            {result.sources.map((source) => <Badge key={source.id}>[{source.id}]</Badge>)}
+            {result.evidence.planHash ? <Badge>plan #{result.evidence.planHash.slice(0, 8)}</Badge> : null}
+          </div>
+          {result.generatedBy === "deterministic" ? <p className="note">Model unavailable; every fact above still comes from the current deterministic packet.</p> : null}
+        </>
+      ) : <p className="sub">Narrate the exact selected raid, preparation, economy, warnings, and progression receipt. The plan remains authoritative.</p>}
+      <button className="primary" disabled={loading} onClick={() => void generate()}>{loading ? "Assembling evidence…" : result ? "Refresh briefing" : "Brief me for Raid 1"}</button>
+    </div>
+  );
+}
 
 function PrepLine({ item }: { item: AcquisitionItem }): ReactNode {
   const route = item.route;
@@ -29,6 +83,8 @@ function PrepLine({ item }: { item: AcquisitionItem }): ReactNode {
 }
 
 function RaidCard({ raid }: { raid: RaidCardVM }): ReactNode {
+  const primary = raid.tasks[0];
+  const supporting = raid.tasks.slice(1);
   const cat = raid.warnings.some((w) => w.severity === "critical")
     ? "cat-danger"
     : raid.warnings.length > 0
@@ -49,23 +105,122 @@ function RaidCard({ raid }: { raid: RaidCardVM }): ReactNode {
         </span>
       </div>
 
-      {raid.tasks.length > 0 ? (
-        <ul className="batch">
-          {raid.tasks.map((task) => (
-            <li key={task.id}>
-              {task.name}
-              {task.anyMap ? (
-                <>
-                  {" "}
-                  <Badge kind="anymap">any map</Badge>
-                </>
+      {raid.mapOpportunity ? (
+        <div className="map-opportunity">
+          {raid.tasks.length} selected · {raid.mapOpportunity.compatibleTasks} active compatible tasks
+          {raid.mapOpportunity.anyMapTasks > 0 ? ` · ${raid.mapOpportunity.anyMapTasks} work anywhere` : ""}
+        </div>
+      ) : null}
+
+      {raid.routeValue ? (
+        <details className="value-receipt route-value">
+          <summary>Route value {raid.routeValue.total.toFixed(2)} · next raid included</summary>
+          <div className="value-components">
+            <span>Now <strong>+{raid.routeValue.immediate.toFixed(2)}</strong></span>
+            <span>
+              Next × {raid.routeValue.lookaheadDiscount.toFixed(1)}{" "}
+              <strong>+{(raid.routeValue.followOn * raid.routeValue.lookaheadDiscount).toFixed(2)}</strong>
+            </span>
+          </div>
+          {raid.routeValue.newlyAvailableTasks.length > 0 ? (
+            <div className="task-reasons">
+              Opens {raid.routeValue.newlyAvailableTasks.map((task) => task.name).join(" · ")}
+            </div>
+          ) : null}
+          {raid.routeValue.freeTasksUnlocked.length > 0 ? (
+            <div className="task-reasons">
+              Enables between raids: {raid.routeValue.freeTasksUnlocked.map((task) => task.name).join(" · ")}
+            </div>
+          ) : null}
+        </details>
+      ) : null}
+
+      {primary ? (
+        <>
+          <div className="mission-primary">
+            <span className="eyebrow">Primary mission</span>
+            <h3>{primary.name}</h3>
+            <div className="mission-badges">
+              <Badge kind={primary.intent === "progress" ? "warn" : "live"}>
+                {primary.intent === "progress" ? "Make progress" : "Complete"}
+              </Badge>
+              {primary.estimatedRaids && primary.estimatedRaids > 1 ? (
+                <Badge>~{primary.estimatedRaids} raids remaining</Badge>
               ) : null}
-              {task.reasons.length > 0 ? (
-                <div className="task-reasons">{task.reasons.join(" · ")}</div>
+              {primary.feasibility ? (
+                <Badge kind={primary.feasibility.confidence === "low" ? "warn" : undefined}>
+                  {primary.feasibility.confidence} confidence
+                </Badge>
               ) : null}
-            </li>
-          ))}
-        </ul>
+            </div>
+            {(primary.targets ?? []).slice(0, 3).map((target) => (
+              <div className="mission-target" key={target.id}>
+                <span>{target.description}</span>
+                <strong>
+                  {target.current}/{target.target}
+                </strong>
+              </div>
+            ))}
+            {primary.feasibility?.bottleneck ? (
+              <div className="task-reasons">
+                Bottleneck: {primary.feasibility.bottleneck}
+                {primary.feasibility.constraints.length > 0
+                  ? ` · ${primary.feasibility.constraints.join(" · ")}`
+                  : ""}
+              </div>
+            ) : null}
+            {primary.feasibility?.calibration?.applied ? (
+              <div className="task-reasons">
+                Personal pace · {primary.feasibility.calibration.samples} reviewed attempts
+              </div>
+            ) : null}
+            {primary.reasons.length > 0 ? (
+              <div className="task-reasons">{primary.reasons.join(" · ")}</div>
+            ) : null}
+            <TaskValue task={primary} />
+          </div>
+          {supporting.length > 0 ? (
+            <div className="mission-support">
+              <span className="eyebrow">Compatible progress</span>
+              <ul className="batch">
+                {supporting.map((task) => (
+                  <li key={task.id}>
+                    {task.name}{" "}
+                    <Badge kind={task.intent === "progress" ? "warn" : "live"}>
+                      {task.intent === "progress" ? "progress" : "complete"}
+                    </Badge>
+                    {task.estimatedRaids && task.estimatedRaids > 1 ? (
+                      <span className="task-reasons">~{task.estimatedRaids} raids</span>
+                    ) : null}
+                    {task.value ? (
+                      <span className="task-reasons"> · utility {task.value.effortAdjusted.toFixed(2)}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {raid.alternatives.length > 0 ? (
+            <details className="mission-alternatives">
+              <summary>Why this raid · {raid.alternatives.length} alternatives</summary>
+              {raid.alternatives.map((alternative) => (
+                <div className="mission-alternative" key={alternative.map}>
+                  <div>
+                    <strong>{alternative.mapName}</strong>
+                    <span>{alternative.tasks.map((task) => task.name).join(" · ")}</span>
+                  </div>
+                  <div className="mission-badges">
+                    <Badge>{alternative.scoreDeltaPct}% lower utility</Badge>
+                    <Badge>~{alternative.estimatedRaids} raid{alternative.estimatedRaids === 1 ? "" : "s"}</Badge>
+                    {alternative.expectedRaidsSaved > 0 ? (
+                      <Badge kind="live">chosen saves ~{alternative.expectedRaidsSaved}</Badge>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </details>
+          ) : null}
+        </>
       ) : (
         <div className="task-reasons" style={{ marginTop: 10 }}>
           No batched tasks — XP / filler raid.
@@ -95,9 +250,10 @@ function RaidCard({ raid }: { raid: RaidCardVM }): ReactNode {
 }
 
 export function TonightsPlan(): ReactNode {
-  const { plan, quartermaster, planFetchedAt, planStale, refreshPlan, horizon, setHorizon } =
+  const { api, plan, quartermaster, planFetchedAt, planStale, refreshPlan, horizon, setHorizon, pushToast } =
     useApp();
   const [refreshing, setRefreshing] = useState(false);
+  const [changingCalibration, setChangingCalibration] = useState(false);
   const vm = buildPlanVM(plan, quartermaster, (key) => plan?.mapNames?.[key] ?? mapDisplayName(key));
 
   const doRefresh = async (): Promise<void> => {
@@ -109,13 +265,26 @@ export function TonightsPlan(): ReactNode {
     }
   };
 
+  const setCalibration = async (enabled: boolean): Promise<void> => {
+    setChangingCalibration(true);
+    try {
+      await api.post("/api/mission/calibration", { enabled });
+      await refreshPlan();
+      pushToast("info", enabled ? "Observed pace now informs feasibility estimates." : "Planner returned to baseline effort estimates.", "Mission calibration");
+    } finally {
+      setChangingCalibration(false);
+    }
+  };
+
+  const mission = plan?.mission;
+
   return (
     <div>
       <div className="pagehead">
-        <h2>Tonight's Plan</h2>
+        <h2>Raid Route</h2>
         <span className="count">next {horizon} raids · replans after each</span>
       </div>
-      <p className="sub">Rolling raid batches toward your goals — replans live on raid end.</p>
+      <p className="sub">A rolling critical path toward your goals — replans live after every raid.</p>
 
       <div className="controls-row">
         <label>
@@ -140,6 +309,39 @@ export function TonightsPlan(): ReactNode {
         </div>
       </div>
 
+      {mission ? (
+        <div className="card mission-calibration">
+          <div>
+            <span className="eyebrow">Personal mission model</span>
+            <h3>{mission.calibrationEnabled ? "Observed pace enabled" : "Observed pace ready for review"}</h3>
+            <p className="sub">
+              {mission.evidence.reviewedPlannedRaids} of {mission.evidence.plannedRaids} planned raids reviewed ·
+              applies only after {mission.minimumSamples} matching attempts. Unreviewed raids never count as misses.
+            </p>
+            <div className="mission-badges">
+              <Badge kind={mission.evidence.planHitRate == null ? undefined : "live"}>
+                Plan Hit Rate {mission.evidence.planHitRate == null ? "—" : `${Math.round(mission.evidence.planHitRate * 100)}%`}
+              </Badge>
+              <Badge>{mission.evidence.planHits} plan hit{mission.evidence.planHits === 1 ? "" : "s"}</Badge>
+              {mission.evidence.lastReviewedAt ? (
+                <Badge>evidence {timeAgo(Date.parse(mission.evidence.lastReviewedAt))}</Badge>
+              ) : null}
+            </div>
+          </div>
+          <button
+            className={mission.calibrationEnabled ? "" : "primary"}
+            disabled={changingCalibration}
+            onClick={() => void setCalibration(!mission.calibrationEnabled)}
+          >
+            {changingCalibration
+              ? "Updating…"
+              : mission.calibrationEnabled
+                ? "Use baseline pace"
+                : "Use observed pace"}
+          </button>
+        </div>
+      ) : null}
+
       {!vm ? (
         <Empty>
           No plan yet. Set goals in the <strong>Goals</strong> view (or check that the service is
@@ -147,6 +349,48 @@ export function TonightsPlan(): ReactNode {
         </Empty>
       ) : (
         <>
+          {vm.route ? (
+            <div className="card route-receipt">
+              <div className="review-head">
+                <div>
+                  <span className="eyebrow">Route receipt</span>
+                  <h3>{vm.route.mapSequenceNames.join(" → ") || "No actionable route"}</h3>
+                </div>
+                <Badge kind="live">{vm.route.totalUtility.toFixed(2)} utility</Badge>
+              </div>
+              <div className="value-components">
+                <span>Immediate horizon <strong>+{vm.route.immediateUtility.toFixed(2)}</strong></span>
+                <span>Discounted follow-on <strong>+{vm.route.lookaheadUtility.toFixed(2)}</strong></span>
+                <span>{vm.route.unlocks.reduce((sum, event) => sum + event.tasks.length, 0)} route unlocks</span>
+              </div>
+              {vm.route.unlocks.length > 0 ? (
+                <div className="route-milestones">
+                  {vm.route.unlocks.map((event) => (
+                    <span key={event.raidIndex} className="chip">
+                      Raid {event.raidIndex} opens {event.tasks.map((task) => task.name).join(" · ")}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {vm.route.levelThresholds.length > 0 ? (
+                <details className="mission-alternatives">
+                  <summary>
+                    {vm.route.levelThresholds.length} relevant level threshold
+                    {vm.route.levelThresholds.length === 1 ? "" : "s"}
+                  </summary>
+                  <div className="route-milestones">
+                    {vm.route.levelThresholds.map((threshold) => (
+                      <span key={threshold.taskId} className="chip">
+                        {threshold.name} · L{threshold.requiredLevel} ·{" "}
+                        {threshold.raidIndex ? `after Raid ${threshold.raidIndex}` : "still blocked"}
+                      </span>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
+            </div>
+          ) : null}
+
           {vm.freeTasks.length > 0 ? (
             <div className="free-strip">
               <span className="label">Free before you queue</span>
@@ -168,6 +412,8 @@ export function TonightsPlan(): ReactNode {
               ))}
             </div>
           ) : null}
+
+          {vm.raids[0] ? <CoachBriefing raidIndex={vm.raids[0].index} /> : null}
 
           <div className="card-grid">
             {vm.raids.map((raid) => (

@@ -54,6 +54,10 @@ export function registerAgentRoutes(app: FastifyInstance, rt: ServiceRuntime): v
     forward(rt, reply, "/briefing", { method: "POST", body: req.body ?? {}, timeoutMs: CHAT_TIMEOUT_MS }),
   );
 
+  app.post("/api/agent/debrief", async (req, reply) =>
+    forward(rt, reply, "/debrief", { method: "POST", body: req.body ?? {}, timeoutMs: CHAT_TIMEOUT_MS }),
+  );
+
   app.get("/api/agent/health", async (_req, reply) =>
     forward(rt, reply, "/health", { method: "GET", timeoutMs: HEALTH_TIMEOUT_MS }),
   );

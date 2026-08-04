@@ -67,10 +67,14 @@ function mkMarket(over: Partial<Market> = {}): Market {
 
 interface ObjSpec {
   type?: string;
-  items: string[];
+  items?: string[];
   count?: number;
   foundInRaid?: boolean;
   optional?: boolean;
+  requiredKeys?: string[][];
+  markerItem?: string;
+  usingWeapon?: string[];
+  wearing?: string[][];
 }
 
 function mkTask(id: string, objectives: ObjSpec[], map: string | null = null): Task {
@@ -85,9 +89,13 @@ function mkTask(id: string, objectives: ObjSpec[], map: string | null = null): T
       id: `${id}-obj-${i}`,
       type: o.type ?? "giveItem",
       optional: o.optional ?? false,
-      items: o.items,
+      items: o.items ?? [],
       count: o.count ?? 1,
       foundInRaid: o.foundInRaid ?? false,
+      requiredKeys: o.requiredKeys,
+      markerItem: o.markerItem,
+      usingWeapon: o.usingWeapon,
+      wearing: o.wearing,
     })),
   } as unknown as Task;
 }
@@ -101,16 +109,50 @@ function mkPlan(raids: { map: string; taskIds: string[] }[], freeIds: string[] =
     raids: raids.map((r, i) => ({
       index: i + 1,
       map: r.map,
-      tasks: r.taskIds.map((id) => ({ id, name: `Task ${id}`, anyMap: false, reasons: [] })),
+      tasks: r.taskIds.map((id) => ({
+        id,
+        name: `Task ${id}`,
+        anyMap: false,
+        reasons: [],
+        intent: "complete",
+        estimatedRaids: 1,
+        targets: [],
+        value: {
+          total: 1,
+          effortAdjusted: 1,
+          components: { completion: 1, experience: 0, progression: 0 },
+          experience: 0,
+          downstreamGoalTasks: 0,
+          directUnlocks: [],
+          requiredFor: ["goal-path"],
+        },
+      })),
       levelBefore: 1,
       levelAfter: 1,
       score: 1,
+      mapOpportunity: { compatibleTasks: r.taskIds.length, pinnedTasks: r.taskIds.length, anyMapTasks: 0 },
+      routeValue: {
+        immediate: 1,
+        followOn: 0,
+        total: 1,
+        lookaheadDiscount: 0.5,
+        newlyAvailableTasks: [],
+        freeTasksUnlocked: [],
+      },
     })),
     freeTasksCompleted: freeIds.map((id) => ({ id, name: `Task ${id}` })),
     goalTaskCount: 0,
     remainingGoalTasks: 0,
     levelStalls: [],
     reachedLevel: 1,
+    route: {
+      immediateUtility: raids.length,
+      lookaheadUtility: 0,
+      totalUtility: raids.length,
+      mapSequence: raids.map((raid) => raid.map),
+      unlocks: [],
+      levelThresholds: [],
+    },
   };
 }
 
@@ -387,6 +429,71 @@ describe("craft schedule", () => {
 // ---------- need collection ----------
 
 describe("need collection", () => {
+  it("adds reusable objective keys and consumable markers to raid preparation", () => {
+    const key = "item-key";
+    const alternativeKey = "item-key-expensive";
+    const marker = "item-marker";
+    const market = mkMarket({
+      items: {
+        [key]: mkItem(key, { fleaAvg24h: 10_000 }),
+        [alternativeKey]: mkItem(alternativeKey, { fleaAvg24h: 20_000 }),
+        [marker]: mkItem(marker, { fleaAvg24h: 5_000 }),
+      },
+    });
+    const graph = mkGraph([
+      mkTask("t1", [
+        { type: "visit", requiredKeys: [[alternativeKey, key]] },
+        { type: "visit", requiredKeys: [[key]] },
+        { type: "mark", markerItem: marker, count: 3 },
+      ]),
+    ]);
+    const plan = mkPlan([{ map: "customs", taskIds: ["t1"] }]);
+
+    const acq = buildAcquisitionPlan(graph, market, plan, at(20));
+    const keyItem = acq.items.find((item) => item.itemId === key);
+    const markerItem = acq.items.find((item) => item.itemId === marker);
+    expect(keyItem?.count).toBe(1);
+    expect(keyItem?.reasons).toContain("required-key");
+    expect(markerItem?.count).toBe(3);
+    expect(markerItem?.reasons).toContain("required-marker");
+  });
+
+  it("selects a usable weapon and the cheapest valid worn-equipment combination", () => {
+    const weapon = "item-weapon";
+    const expensiveWeapon = "item-weapon-expensive";
+    const helmet = "item-helmet";
+    const vest = "item-vest";
+    const expensiveHelmet = "item-helmet-expensive";
+    const market = mkMarket({
+      items: {
+        [weapon]: mkItem(weapon, { fleaAvg24h: 25_000 }),
+        [expensiveWeapon]: mkItem(expensiveWeapon, { fleaAvg24h: 50_000 }),
+        [helmet]: mkItem(helmet, { fleaAvg24h: 10_000 }),
+        [vest]: mkItem(vest, { fleaAvg24h: 15_000 }),
+        [expensiveHelmet]: mkItem(expensiveHelmet, { fleaAvg24h: 40_000 }),
+      },
+    });
+    const graph = mkGraph([
+      mkTask("t1", [
+        {
+          type: "shoot",
+          usingWeapon: [expensiveWeapon, weapon],
+          wearing: [[expensiveHelmet], [helmet, vest]],
+        },
+      ]),
+    ]);
+    const plan = mkPlan([{ map: "factory", taskIds: ["t1"] }]);
+
+    const acq = buildAcquisitionPlan(graph, market, plan, at(20));
+    expect(acq.items.map((item) => item.itemId).sort()).toEqual(
+      [helmet, vest, weapon].sort(),
+    );
+    for (const item of acq.items) {
+      expect(item.count).toBe(1);
+      expect(item.reasons).toContain("required-equipment");
+    }
+  });
+
   it("does not double-count findItem objectives that pair with a giveItem", () => {
     const id = "item-pair";
     const market = mkMarket({ items: { [id]: mkItem(id, { fleaAvg24h: 1_000 }) } });
@@ -424,7 +531,7 @@ describe("need collection", () => {
 
 // ---------- real-data smoke ----------
 
-describe("real 1.0.6 Kappa plan smoke", () => {
+describe("real active-snapshot Kappa plan smoke", () => {
   it("produces a non-empty, internally-consistent shopping list", () => {
     const world = loadWorld("regular");
     const market = loadMarket("regular", world.ref);
@@ -448,8 +555,12 @@ describe("real 1.0.6 Kappa plan smoke", () => {
       // FIR needs never purchase routes
       if (item.fir) {
         expect(item.route.kind).toBe("find-in-raid");
-        expect(item.route.raidIndex).toBeGreaterThanOrEqual(1);
-        expect(item.route.raidIndex).toBeLessThanOrEqual(5);
+        if (item.reasons.includes("long-term:free-task")) {
+          expect(item.route.raidIndex).toBeUndefined();
+        } else {
+          expect(item.route.raidIndex).toBeGreaterThanOrEqual(1);
+          expect(item.route.raidIndex).toBeLessThanOrEqual(5);
+        }
         for (const alt of item.alternatives) expect(["flea", "trader", "barter"]).not.toContain(alt.kind);
       }
       // totalCost coherent with unitCost when both present
