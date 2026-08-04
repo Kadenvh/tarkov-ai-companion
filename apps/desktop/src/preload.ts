@@ -16,12 +16,15 @@ export interface DesktopBridge {
   openExternal(url: string): Promise<void>;
   /** Restart the supervised @tac/service + @tac/agent sidecars. */
   restartServices(): Promise<void>;
+  /** Expand a compact raid panel into the full application. */
+  showMain(): Promise<void>;
 }
 
 const bridge: DesktopBridge = {
   appVersion: ipcRenderer.sendSync("app:version") as string,
   openExternal: (url: string) => ipcRenderer.invoke("app:openExternal", url),
   restartServices: () => ipcRenderer.invoke("app:restartServices"),
+  showMain: () => ipcRenderer.invoke("app:showMain"),
 };
 
 contextBridge.exposeInMainWorld("tacDesktop", bridge);

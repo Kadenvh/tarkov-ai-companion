@@ -1,14 +1,45 @@
 # Tarkov AI Companion — Architecture & Course of Action
-### Design Document · v1.2 · 2026-07-16
+### Design Document · v1.5 · 2026-08-03
 
 > **Renamed:** product is now **tarkov-ai-companion** (was working-name "Sherpa"). This doc is the architecture deep-dive beneath the foundation trio: [VISION.md](../VISION.md) · [NORTH-STAR.md](../NORTH-STAR.md) · [SPEC.md](../SPEC.md) (the build contract — supersedes §6/§8 below where they differ).
 > Full research backing this doc: [`docs/research/`](research/) (verified reports, live-checked 2026-07-11 / refreshed 2026-07-16).
 >
 > **v1.2 (2026-07-16):** product reframed as **"The Coach"** (proactive, not passive); three structural layers added — **Connectors (M9)**, **Sources (M10)**, **Desktop shell (M11)**. See §3.1. The five planes below still hold; §3.1 layers *front* and *package* them.
+>
+> **v1.3 (2026-08-01):** map selection is progression-derived and Review is
+> reduced to sparse durable evidence. EFT/tarkov.dev map identity is reconciled
+> before plan snapshots or Review objective filtering.
+>
+> **v1.4 (2026-08-02):** Stream Deck is a first-party local control adapter,
+> not a parallel UI. It reaches Electron through a narrow loopback bridge and
+> reuses Sync, live raid pulse, Raid Panel, and Review contracts.
+>
+> **v1.5 (2026-08-03):** patch data now follows an explicit
+> stage → diff → validate → activate pipeline. KORD BREACH regular/PvE world
+> data is active; the Seasonal Character is deliberately held outside the
+> existing profile model until its identity is observable through safe sources.
 
 ---
 
 ## 1. Thesis
+
+### Product center: the Raid Ledger
+
+The durable product is the player's longitudinal evidence set, not any single
+planning screen. Each completed raid is exposed as a versioned observation
+joining the automatic raid record with position, quest, performance, and
+connector evidence. Review adds only durable signals unavailable or unreliable
+in EFT logs: outcome, raid XP, duration correction, map-valid objectives
+advanced, reusable tags, and notes. Raid-start plan snapshots preserve expected
+objectives after the planner moves on; EFT log aliases are resolved to canonical
+tarkov.dev map IDs before compatibility checks.
+
+`GET /api/ledger` returns observations plus capture coverage.
+`PUT /api/ledger/:raidId/review` atomically records outcome and reviewable
+manual evidence for one raid. Raw source tables remain authoritative; the
+ledger is a reproducible joined view over those sources. Planning, coaching,
+overlays, and streaming surfaces consume this evidence rather than defining
+the product.
 
 Every Tarkov tool answers **"what exists?"** (tarkov.dev), **"what have I done?"** (TarkovTracker), or **"what is this worth?"** (RatScanner, tarkov-market). **Nobody answers "what should I do next?"** — and that's the only question a progression-driven player actually has.
 
@@ -18,10 +49,10 @@ Tarkov AI Companion = **a local-first companion service** that (a) passively rec
 
 ## 2. Product pillars (the five unserved capabilities)
 
-1. **Raid Director** — constraint optimization over the 510-task DAG producing *per-raid batches*: "Next 5 raids: Customs [Debut §3, Shootout Picnic, grab FIR Bronze pocket watch @ trailer x2 keys needed], Woods [...]". Objective = minimize raids/hours to goal-set, respecting level gates, trader LL, keys owned, FIR flags, faction, mutually-exclusive branches, story locks.
-2. **State Engine** — passive log watcher (raid detection, quest transitions, flea sales, mode/profile) + screenshot position + backfill of historical logs + XP accrual model estimating level between manual calibrations. Local SQLite as system of record; TarkovTracker as optional sync mirror (lights up tarkov.dev + RatScanner for free).
+1. **Raid Director** — constraint optimization over the task DAG producing per-raid batches and the next two ranked alternatives. Objective = minimize raids/hours to the goal set while respecting map-valid objectives, gates, objective/loadout constraints, downstream unlocks, reviewed observed effort, and irreversible branches. Map is a consequence of valuable work, not a preference input. Personal calibration is inspectable, opt-in, reversible, and never treats an unreviewed raid as failure.
+2. **State Engine** — TarkovTracker progression projection plus optional on-demand log enrichment (raid detection, quest transitions, flea sales, mode/profile), historical backfill, and XP estimation. TarkovMonitor owns tracker writes; local SQLite owns goals, planning state, and evidence TarkovTracker does not expose.
 3. **Foresight Guard** — irreversibility warnings encoded from failConditions + curated story data: "Accepting *Big Customer* fails *Chemical Part 4* forever"; "This Ticket choice locks you out of Savior"; "Advance Mechanic's main line and your LK alternate expires."
-4. **Quartermaster** — plan-tied acquisition: for the next N raids' needs, the cheapest path per item (flea @ level gate vs trader vs 779 barters vs 211 crafts), craft-timer scheduling, FIR-only flags routed to "find it on planned raid #3, here's the coordinate."
+4. **Quartermaster** — plan-tied acquisition: for the next N raids' needs, the cheapest feasible path per item (flea @ level gate vs trader vs barter vs craft), craft scheduling, FIR routing, and a profile-scoped manual economy projection. Total/FIR ownership produces honest shortages; budget and required-equipment replacement exposure show whether the queue is affordable. This assisted capture does not claim a live stash feed or replace Rat Scanner.
 5. **AI Copilot** — Claude on top of the solver: natural-language goals ("Kappa + Savior before I prestige, I hate Lighthouse"), per-raid briefings, post-raid replans triggered by log events, explanations with receipts. The solver provides ground truth; the LLM narrates, adapts, interfaces. **Grounded, never guessing.**
 
 ## 3. Architecture
@@ -31,7 +62,7 @@ Tarkov AI Companion = **a local-first companion service** that (a) passively rec
 │  DATA PLANE (world knowledge, refreshed per patch + 5-min prices)  │
 │  • json.tarkov.dev (primary; GraphQL frozen/maintenance)           │
 │  • Curated story dataset (wiki MediaWiki API + prior tsx artifact) │
-│  • Patch snapshots (diff on 1.1.0!) + corrections overlay          │
+│  • Immutable patch snapshots + diff/validate + ACTIVE pointer      │
 └──────────────┬─────────────────────────────────────────────────────┘
 ┌──────────────▼─────────────────────────────────────────────────────┐
 │  STATE PLANE (player knowledge, local-first, per profile PvP/PvE)  │
@@ -41,8 +72,8 @@ Tarkov AI Companion = **a local-first companion service** that (a) passively rec
 │    + screenshot position + "read past logs" backfill               │
 │  • XP estimator (task XP + raid heuristics + manual calibration)   │
 │  • Manual/OCR capture for the log-invisible: hideout, trader rep   │
-│  • Optional sync: TarkovTracker .org API (import seed + debounced  │
-│    batched writes) → free tarkov.dev/RatScanner interop            │
+│  • Scheduled/on-demand TarkovTracker read + reconciliation receipt │
+│    (TarkovMonitor remains the only progression write owner)        │
 └──────────────┬─────────────────────────────────────────────────────┘
 ┌──────────────▼─────────────────────────────────────────────────────┐
 │  PLANNING PLANE (the moat)                                         │
@@ -59,9 +90,9 @@ Tarkov AI Companion = **a local-first companion service** that (a) passively rec
 └──────────────┬─────────────────────────────────────────────────────┘
 ┌──────────────▼─────────────────────────────────────────────────────┐
 │  SURFACES                                                          │
-│  • Local web app (React/Vite, served by the service; 2nd monitor) │
-│    – Tonight's Plan (raid cards) – Goals dashboard (Kappa %/story │
-│      tracker ported from tsx) – Quartermaster list – Map view      │
+│  • Local web app: Next → Raid Workspace → System                 │
+│  • Native compact Raid Panel + timestamped live raid-pulse input │
+│  • Goals/story, acquisition, map, diagnostics, contextual Coach  │
 │  • tarkov.dev map remote-control socket (live position, no overlay │
 │    risk) · optional Discord/phone push via n8n                     │
 └────────────────────────────────────────────────────────────────────┘
@@ -76,6 +107,11 @@ Since v1.1 the product was reframed as **"The Coach"** — proactive, not passiv
 - **Sources (`@tac/sources`, M10)** — one disciplined client fronting the DATA PLANE: cache-first TTL + conditional 304s, a quota ledger, retry/backoff, and a live status surface (`GET /api/sources/status`, WS `source.status`). **TarkovTracker-read pivot:** since the user runs TarkovMonitor→TarkovTracker, TT is *read* as the live progress source (GP scope), not written — so the STATE PLANE's log watcher becomes enrichment (objective counts, perf, story) rather than a competing writer, and we never contend on TT's shared 100/day write quota.
 - **Connectors (`@tac/connectors`, M9)** — a sibling I/O layer for the user's *local* tools, capability-first (`game-config`, `keyboard-actuation`, `audio-mix`, `gpu-3d-profile`, `perf-telemetry`, `manual-capture`). Registration refuses anything above T1; reads default-on, writes opt-in + reversible (backup-first, game-closed). Generalizes the old hard-wired M6 environment adapters and is the plugin seam for the H3 community track. Provenance-tagged readings feed config↔outcome attribution (M6.3).
 - **Desktop shell (`apps/desktop`, M11)** — Electron packaging: one installable Windows app (`.exe`/`.msi`) whose main process spawns the existing service+agent as sidecars and renders the service's own web UI. The AI PLANE is now framed as *coaching* (plan → debrief → speak up when a choice matters), fed by connector/source provenance.
+- **Stream Deck (`apps/streamdeck`, M11.4)** — an official Elgato SDK plugin
+  talks only to Electron's `127.0.0.1:3140` control bridge. The bridge owns
+  window focus and proxies Sync/raid state/pulse requests to Electron's actual
+  service port. Dynamic key feedback exposes existing state; it introduces no
+  new raid or progression authority.
 
 Connectors and Sources share a provenance envelope + health/registry pattern (to be hoisted to `@tac/shared`). Everything here stays **T0/T1 — no game-process contact.**
 
@@ -85,60 +121,73 @@ Connectors and Sources share a provenance envelope + health/registry pattern (to
 |---|---|
 | Item/price/task database | tarkov.dev JSON API (free, 5-min prices, verified complete) |
 | Interactive maps | tarkov.dev maps + remote-control socket; Map Genie Pro as personal reference |
-| In-raid item scanner | RatScanner (reads our progress via TarkovTracker mirror) |
-| Progress-tracking UI basics + squad sync | TarkovTracker .org (mirror target) |
+| In-raid item scanner | RatScanner (reads the same authoritative TarkovTracker progress) |
+| Progress editing, imports/backups + squad sync | TarkovTracker.org (progress authority) |
 | Log-parsing patterns | Port TarkovMonitor's proven regexes/architecture (GPL — reference the patterns, write our own code) |
 | Story wiki content | Fandom MediaWiki API (CC BY-NC-SA 3.0, attribute, non-commercial) + our tsx dataset as seed |
 
 ## 5. The solver (core design sketch)
 
 - **Model:** tasks = nodes with gates (minPlayerLevel, trader LL, prereq status incl. `failed`, faction, prestige, keys); objectives = geo-tagged work units (318 have x/y/z zones); maps = bins with fixed overhead (queue+load+raid time); hideout levels = nodes gated on items/traders/skills feeding back bonuses (Intel Center → quest money/XP boost matters!).
-- **Objective function:** minimize expected raids (or hours) to reach goal-set G ⊆ {Kappa-257, ending E, LK-102, hideout-max, level L}, subject to batching preference weights (user's "I hate Lighthouse" = map cost multiplier).
-- **Approach:** exact optimization is NP-hard (this is close to a precedence-constrained orienteering problem); a **greedy + lookahead heuristic with simulated XP** gets 90% of the value: score each (map, available-task-subset) by tasks-closed + XP + unlock-criticality per expected hour, plan a rolling horizon of ~5 raids, replan after every raid event. Deterministic solver in TypeScript or Python; property-test against KappaQuests' known-good counts (257 kappa, 102 LK).
+- **Objective function:** minimize expected raids (or hours) to reach goal-set G ⊆ {Kappa-257, ending E, LK-102, hideout-max, level L}. Map candidates emerge from compatible active objectives. Task value is kept distinct from effort: completion + XP + downstream goal criticality describe why work matters; objective structure and reviewed pace estimate how many raids it costs. Utility is value per expected raid.
+- **Approach:** exact optimization is NP-hard (this is close to a precedence-constrained orienteering problem); a **greedy + discounted one-raid lookahead heuristic with simulated XP** ranks every compatible task by its effort-adjusted receipt, batches up to eight, plans a rolling horizon of ~5 raids, and replans after every raid event. Candidate ranking includes half of the best next raid's utility, so an unlock-heavy opener can beat a superficially stronger immediate batch. The API/UI expose the selected map sequence, immediate/follow-on score reconstruction, newly available raid work, free-task cascades, relevant level thresholds, compatible/pinned/any-map counts, and each task's value facts. Deterministic TypeScript remains authoritative; property-test against KappaQuests' known-good counts (257 kappa, 102 LK).
 - **Critical-path analytics:** identify bottleneck chains (e.g., level-45 Collector gate, Jaeger rep repair after Chemical −0.01 choices), surface "XP surplus/deficit vs gate" continuously.
 
-## 6. Phased course of action
+## 6. Current architecture status
 
-### Phase 0 — Foundation (1–2 sessions) ✅ *research done*
-- Scaffold repo (TypeScript monorepo or Python service + React app — decide at kickoff).
-- Data ingestion: json.tarkov.dev → local cache; **snapshot current 1.0.6 data immediately** (1.1.0 reshuffle diffing).
-- Build the task graph in code; validate: 510 tasks, 257 kappa, 102 LK, failCondition branch sets.
-- Curate story dataset v1: wiki API pull + merge the tsx artifact's chapters/decisions/endings; add Boreas.
+The TypeScript monorepo, snapshot/data layer, state projection, objective-aware
+planner, Quartermaster, service, Electron shell, and Next → Raid Workspace →
+System UI are implemented and running on Zoe. TarkovTracker owns progression,
+TarkovMonitor owns log-derived writes, and the Companion consumes both without
+duplicating their tracker/reference surfaces.
 
-### Phase 1 — Planner MVP (the "wow" moment, ~2–4 sessions)
-- Solver v1 (greedy+lookahead, XP sim) + **"Tonight's Plan"** web view.
-- State seed WITHOUT the watcher: import from TarkovTracker token if you have one, else a fast onboarding quiz (level, trader LLs, last tasks per chain) — usable day one.
-- Foresight Guard v1 from failConditions + curated story decisions.
-- CLI/API access so Claude can call the solver.
+The active product loop is:
 
-### Phase 2 — Auto-state (2–3 sessions)
-- Watcher service: log tail (quests 10/11/12, raids, flea, profile/mode), screenshot watcher, historical backfill; use the unused `UserMatchCreated`/`UserConfirmed` events.
-- XP estimator + calibration UX; hideout/trader manual capture screens (OCR assist later).
-- TarkovTracker sync (import + debounced batch writes, epoch guards).
+1. Reconcile progression and raid evidence.
+2. Select one primary mission plus compatible progress.
+3. Reconcile explicit total/FIR ownership, then prepare the remaining items,
+   keys, markers, weapons, and worn equipment within budget/loss limits.
+4. Observe the raid without touching the game process.
+5. Debrief, explain deltas and provenance, then replan.
 
-### Phase 3 — AI copilot (2–3 sessions)
-- Claude service: NL goal intake, per-raid briefings ("On Customs: Dorms first — room 110 key from Foresight cache, then marked circle for chapter 5..."), post-raid replan notifications.
-- Event pipeline: raid-end → replan → push (local UI toast; optional n8n → Discord/phone).
+The closed mission-intelligence loop is:
+`plan snapshot → raid → explicit Review → route accuracy/objective conversion/effort evidence → opt-in calibration → replan`.
+The deterministic planner remains authoritative; the Coach may narrate this
+evidence but cannot invent observations or silently enable calibration.
 
-### Phase 4 — Polish & edge (ongoing)
-- OCR assists (hideout screen, stash value, level readout), live position map (drive tarkov.dev maps), squad awareness, Kord Breach seasonal mode support, patch-diff alerting (tarkov-changes), keep/sell advisor (the original auto-tracker idea — now plan-aware).
+Route evidence has two layers. Capture quality reports how many evaluable plan
+snapshots received a Review. Performance reports raid plan hits, expected
+objective conversion, and advances per reviewed raid only inside that reviewed
+set. Recent evidence remains inspectable, while repeated map/task bottlenecks
+use a smoothed rate and low-N flag. This prevents missing annotations from
+becoming false failures and prevents a handful of raids from silently steering
+the planner.
+
+Coach narration now has an explicit evidence-first boundary:
+`service reads → typed packet → deterministic fallback → optional model prose`.
+The briefing packet binds plan, preparation/economy, foresight, and progression
+freshness. The debrief packet binds the completed Ledger observation, raid-start
+plan snapshot, explicit Review, progression freshness, and next prepared raid.
+Both packet and source tags are returned to the UI. Model authentication can
+improve phrasing but cannot determine which facts are collected or make the
+workflow unavailable.
+
+The closed preparation loop is:
+`planned requirements → feasible routes → explicit ownership/FIR reconciliation → shortage + budget/risk receipt → player confirmation`.
+Preparation state is local SQLite metadata scoped to the active profile.
+TarkovTracker and TarkovMonitor remain untouched; market and craft facts stay
+derived from the tarkov.dev snapshot.
+
+Forward work and acceptance criteria live only in [SPEC.md §4](../SPEC.md).
 
 ## 7. Risks & mitigations
 
 | Risk | Mitigation |
 |---|---|
-| **1.1.0 (weeks away): task unlock reshuffle, insurance rework, Season 1** | Zero hardcoded task data; snapshot 1.0.6 now; diff on patch; seasonal = separate profile in schema (already modeled) |
+| **KORD BREACH changes task/trader rules and introduces a separate Seasonal Character** | Active snapshot `1.1.0.0.46624` passed both-mode diffs and invariants. Snapshot promotion is explicit. Seasonal ingestion stays disabled until a safe source exposes stable identity/lifecycle; it is never treated as regular PvP. |
 | Story data has no API source | Curated dataset is small (~10 chapters, 4 endings), static per patch; wiki + tsx seed; version it in-repo |
 | Logs can't see hideout/level/kills | Design honestly: XP estimator + calibration, manual/OCR capture; never promise what incumbents can't do either |
-| TarkovTracker quota/downtime/cascades | Local-first; batch writes; reconcile reads; epoch guards |
+| TarkovTracker quota/downtime | Cache locally; budget reads; retain the last good projection; surface freshness |
 | tarkov.dev burst limits / partial errors | 5-min cache alignment, retries, tolerate `errors`+`data` |
 | BSG policy shift on gray-zone tools | Stay in the proven risk class; feature-flag anything in-raid-informative |
-| Solo-dev scope creep | Phase gates above; Phase 1 delivers standalone value without the watcher |
-
-## 8. Immediate next actions (kickoff checklist)
-
-1. Decide stack (recommend: **TypeScript end-to-end** — Node service + React/Vite UI; shares types with tarkov.dev data shapes) and scaffold.
-2. Pull + snapshot json.tarkov.dev (both `regular` and `pve`).
-3. Write graph loader + invariants tests (257/102/branch sets).
-4. Curate `data/story/*.json` from wiki + tsx.
-5. (You) Create a TarkovTracker .org account + `PVP_`/`PVE_` token — instant Phase 1 state seed, and decide: keep playing on main, or planning around a future prestige run?
+| Solo-dev scope creep | Gate work through NORTH-STAR decision filters and SPEC.md §4 |

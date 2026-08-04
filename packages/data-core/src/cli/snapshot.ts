@@ -49,3 +49,4 @@ for (const mode of MODES) {
 }
 writeFileSync(join(outRoot, "manifest.json"), JSON.stringify(manifest, null, 2));
 console.log("Snapshot complete.");
+console.log(`Snapshot staged. Activate after reviewing the diff with: corepack pnpm snapshot:activate ${version}`);

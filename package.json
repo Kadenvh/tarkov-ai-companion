@@ -10,14 +10,21 @@
   },
   "packageManager": "pnpm@10.34.5",
   "scripts": {
-    "snapshot": "pnpm --filter @tac/data-core snapshot",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck",
-    "service": "pnpm --filter @tac/service start",
-    "agent": "pnpm --filter @tac/agent start",
-    "monitor": "pnpm --filter @tac/monitor start",
-    "build:web": "pnpm --filter @tac/web build",
-    "app:dev": "pnpm --filter @tac/desktop dev",
-    "app:dist": "pnpm --filter @tac/web build && pnpm --filter @tac/desktop dist"
+    "workspace:init": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/workspace/initialize.ps1",
+    "workspace:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/workspace/check.ps1",
+    "snapshot": "corepack pnpm --filter @tac/data-core snapshot",
+    "snapshot:activate": "corepack pnpm --filter @tac/data-core snapshot:activate",
+    "test": "corepack pnpm -r test",
+    "typecheck": "corepack pnpm -r typecheck",
+    "service": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/workspace/run-service.ps1",
+    "agent": "corepack pnpm --filter @tac/agent start",
+    "monitor": "corepack pnpm --filter @tac/monitor start",
+    "build:web": "corepack pnpm --filter @tac/web build",
+    "app:dev": "corepack pnpm --filter @tac/desktop dev",
+    "streamdeck:build": "corepack pnpm --filter @tac/streamdeck build",
+    "streamdeck:install": "corepack pnpm --filter @tac/streamdeck build && corepack pnpm --filter @tac/streamdeck run link",
+    "streamdeck:pack": "corepack pnpm --filter @tac/streamdeck build && corepack pnpm --filter @tac/streamdeck run pack",
+    "start:all": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/workspace/start-all.ps1",
+    "app:dist": "corepack pnpm --filter @tac/web build && corepack pnpm --filter @tac/desktop dist"
   }
 }

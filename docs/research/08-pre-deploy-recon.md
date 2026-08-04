@@ -1,6 +1,10 @@
 # Pre-deployment recon — ecosystem, ToS, and surface scan
 ### 2026-07-11 · two independent recon passes (web + local audit), key claims cited
 
+> Historical pre-deployment evidence. Its KORD forecast and snapshot-loader gap
+> were superseded on 2026-08-03 by [research/12](12-kord-breach-1.1.0.md) and
+> the explicit `data/snapshots/ACTIVE` promotion contract.
+
 ## 1. The three ecosystems (who is who)
 
 | Project | What it is | Repo / license | Notes for us |

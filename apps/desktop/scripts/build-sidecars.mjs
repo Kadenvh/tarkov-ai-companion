@@ -1,5 +1,5 @@
 // Bundle the @tac/service and @tac/agent sidecars into standalone ESM files
-// that a packaged Electron build runs on the bundled Node 26 runtime — no
+// that a packaged Electron build runs on the bundled Node 24 runtime — no
 // pnpm, no tsx, no workspace node_modules required on the target machine.
 //
 // Output:
@@ -7,10 +7,10 @@
 //   dist-electron/sidecars/agent.mjs     (self-contained except the Claude
 //                                          Agent SDK — see AGENT_EXTERNALS)
 //
-// Strategy: esbuild, platform:node, target:node26, format:esm, bundle:true.
+// Strategy: esbuild, platform:node, target:node24, format:esm, bundle:true.
 // We bundle every workspace (@tac/*) + npm dependency INTO the output. Node
 // builtins (including `node:sqlite`, which the state-engine uses and which the
-// bundled Node 26 provides natively) stay external — esbuild treats every
+// bundled Node 24 provides natively) stay external — esbuild treats every
 // `node:`-prefixed and known-builtin import as external under platform:node.
 //
 // AGENT_EXTERNALS: `@anthropic-ai/claude-agent-sdk` is NOT bundled. It ships as
@@ -59,7 +59,7 @@ const AGENT_EXTERNALS = ["@anthropic-ai/claude-agent-sdk"];
 const shared = {
   bundle: true,
   platform: "node",
-  target: "node26",
+  target: "node24",
   format: "esm",
   sourcemap: true,
   logLevel: "info",

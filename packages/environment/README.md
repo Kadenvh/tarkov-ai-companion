@@ -45,8 +45,8 @@ Profiles and NVIDIA guidance are grounded in [docs/research/06-environment-paths
 ## How to test
 
 ```bash
-pnpm --filter @tac/environment typecheck
-pnpm --filter @tac/environment test
+corepack pnpm --filter @tac/environment typecheck
+corepack pnpm --filter @tac/environment test
 ```
 
 46 tests: settings parser vs a sanitized fixture copy of the real 1.0.6 files (plus the live dir when present, read-only), diff engine, apply refusal with an injected "game running" check, backup/restore round-trip in a temp dir (tests never point at the real install), PresentMon parser vs an authored realistic CSV, ammo tiers spot-checked on the real snapshot (M855A1 pen > M855).

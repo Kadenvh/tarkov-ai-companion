@@ -100,7 +100,7 @@ export function playstyleFingerprint(
     add(
       `map_share_${slug}`,
       raids.length === 0 ? 0 : byMap.get(slug)! / raids.length,
-      `Share of all journaled raids played on ${slug} (0-1). High values are revealed map preference; feeds PlannerWeights.mapCost.`,
+      `Share of all journaled raids played on ${slug} (0-1). Descriptive behavior only; it never overrides progression-derived map utility.`,
     );
   }
 

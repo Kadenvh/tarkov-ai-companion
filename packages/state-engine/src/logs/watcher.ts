@@ -1,3 +1,4 @@
+import { isGameMode, type SessionMode } from "@tac/shared";
 import type { ProfileStore } from "../store.js";
 import { findLogsDir, detectInstallDir, listSessionFolders, sessionStreams, type SessionFolder } from "./discover.js";
 import { LogEntryParser, parseEntry, type ParsedEvent } from "./parse.js";
@@ -8,8 +9,8 @@ import { PollingTail } from "./tail.js";
  * @tier T1 — live log watcher (SPEC M2.2 + M8.1 patch detection).
  *
  * Discovers the newest session folder under `<install>\Logs`, tails the
- * `application` and `push-notifications` streams (>= 1 s polling, byte-offset
- * resume via the store's `lastLogCursor` meta), parses events, and feeds the
+ * `application`, `output`, and `push-notifications` streams (>= 1 s polling,
+ * byte-offset resume via the store's `lastLogCursor` meta), parses events, and feeds the
  * ProfileStore + its CONTRACTS §3 emitter. Detects a NEW session folder
  * appearing mid-run (game restart) and emits `patch.detected` when the
  * folder's version suffix differs from the active data snapshot.
@@ -34,6 +35,9 @@ interface StreamState {
 interface LogCursor {
   session: string;
   offsets: Record<string, number>;
+  /** session mode at the persisted offsets — survives a mid-session restart so
+   * a quarantined (seasonal/unknown) window is never resumed as `regular` */
+  mode?: SessionMode;
 }
 
 /** What one pump cycle applied — returned by {@link LogWatcher.pumpOnce} for on-demand sync reporting. */
@@ -43,6 +47,8 @@ export interface PumpSummary {
   quests: number;
   fleaSales: number;
   raidsEnded: number;
+  /** events observed on a quarantined session plane and suppressed (KORD seasonal / unknown mode) */
+  quarantined: number;
 }
 
 export class LogWatcher {
@@ -58,7 +64,7 @@ export class LogWatcher {
   private timer: NodeJS.Timeout | null = null;
   private patchEmittedFor: string | null = null;
   /** per-pump counters, reset at the top of each pumpOnce (drives PumpSummary). */
-  private pump = { quests: 0, fleaSales: 0, raidsEnded: 0 };
+  private pump = { quests: 0, fleaSales: 0, raidsEnded: 0, quarantined: 0 };
 
   /** last map seen loading (`scene preset path`) — pairs screenshots with a map */
   currentMap: string | null = null;
@@ -93,11 +99,11 @@ export class LogWatcher {
    * applied. No-op summary when no logs dir / no session exists yet.
    */
   pumpOnce(): PumpSummary {
-    this.pump = { quests: 0, fleaSales: 0, raidsEnded: 0 };
-    if (!this.logsDir) return { session: null, parsedEvents: 0, quests: 0, fleaSales: 0, raidsEnded: 0 };
+    this.pump = { quests: 0, fleaSales: 0, raidsEnded: 0, quarantined: 0 };
+    if (!this.logsDir) return { session: null, parsedEvents: 0, quests: 0, fleaSales: 0, raidsEnded: 0, quarantined: 0 };
     const folders = listSessionFolders(this.logsDir);
     const newest = folders.at(-1);
-    if (!newest) return { session: null, parsedEvents: 0, quests: 0, fleaSales: 0, raidsEnded: 0 };
+    if (!newest) return { session: null, parsedEvents: 0, quests: 0, fleaSales: 0, raidsEnded: 0, quarantined: 0 };
 
     if (this.session?.name !== newest.name) this.attachSession(newest);
     this.checkPatch(newest);
@@ -121,6 +127,7 @@ export class LogWatcher {
       quests: this.pump.quests,
       fleaSales: this.pump.fleaSales,
       raidsEnded: this.pump.raidsEnded,
+      quarantined: this.pump.quarantined,
     };
   }
 
@@ -135,9 +142,24 @@ export class LogWatcher {
     this.currentMap = null;
 
     const cursor = this.resume ? this.store.getLogCursor<LogCursor>() : null;
+    const lifecycle = this.store.latestRaidLifecycle();
+    if (lifecycle?.event === "raid.started") {
+      this.assembler.restoreStarted(lifecycle.payload);
+      if (lifecycle.payload.ts < next.startedAt) {
+        for (const signal of this.assembler.flush(next.startedAt)) this.applyRaidSignal(signal);
+      }
+    }
+    // Resuming the same session mid-stream: the `Session mode:` line sits before
+    // the saved offsets, so restore the persisted mode — a quarantined window
+    // must not silently resume as `regular`.
+    if (cursor?.session === next.name && cursor.mode) this.assembler.mode = cursor.mode;
     const resumeOffsets = cursor?.session === next.name ? cursor.offsets : {};
     const found = sessionStreams(next.dir);
-    for (const file of [...found.application.slice(-1), ...found.pushNotifications.slice(-1)]) {
+    for (const file of [
+      ...found.application.slice(-1),
+      ...found.output.slice(-1),
+      ...found.pushNotifications.slice(-1),
+    ]) {
       this.streams.set(file, {
         tail: new PollingTail(file, { fromOffset: resumeOffsets[file] ?? 0 }),
         parser: new LogEntryParser(),
@@ -149,7 +171,11 @@ export class LogWatcher {
   private refreshRotation(): void {
     if (!this.session) return;
     const found = sessionStreams(this.session.dir);
-    for (const latest of [...found.application.slice(-1), ...found.pushNotifications.slice(-1)]) {
+    for (const latest of [
+      ...found.application.slice(-1),
+      ...found.output.slice(-1),
+      ...found.pushNotifications.slice(-1),
+    ]) {
       if (!this.streams.has(latest)) {
         this.streams.set(latest, { tail: new PollingTail(latest), parser: new LogEntryParser() });
       }
@@ -164,17 +190,34 @@ export class LogWatcher {
     this.store.events.emit("patch.detected", { version: newest.version, ts: new Date().toISOString() });
   }
 
+  /** current session plane — quarantined (`pvp-season`/`unknown`) suppresses all state writes */
+  private get sessionMode(): SessionMode {
+    return this.assembler?.mode ?? this.store.gameMode;
+  }
+
+  private quarantine(kind: "session" | "profile" | "quest" | "raid" | "flea", ts: string): void {
+    this.pump.quarantined++;
+    this.store.events.emit("session.quarantined", { mode: this.sessionMode, kind, ts });
+  }
+
   private handle(ev: ParsedEvent): void {
     const assembler = this.assembler;
     switch (ev.kind) {
-      case "sessionMode":
+      case "sessionMode": {
+        const previous = assembler?.mode;
         if (assembler) assembler.mode = ev.mode;
+        if (!isGameMode(ev.mode) && previous !== ev.mode) this.quarantine("session", ev.ts);
         return;
+      }
       case "profile":
-        if (!this.store.profileId) this.store.setMeta("profileId", ev.profileId, "profile");
+        if (isGameMode(this.sessionMode)) {
+          if (!this.store.profileId) this.store.setMeta("profileId", ev.profileId, "profile");
+        } else {
+          this.quarantine("profile", ev.ts);
+        }
         this.store.events.emit("profile.detected", {
           profileId: ev.profileId,
-          mode: assembler?.mode ?? this.store.gameMode,
+          mode: this.sessionMode,
           ts: ev.ts,
         });
         this.forwardToAssembler(ev);
@@ -183,10 +226,12 @@ export class LogWatcher {
         this.currentMap = ev.rawLocation;
         return;
       case "quest":
+        if (!isGameMode(this.sessionMode)) return this.quarantine("quest", ev.ts);
         this.store.applyQuestEvent({ taskId: ev.taskId, status: ev.status, ts: ev.ts }, "live");
         this.pump.quests++;
         return;
       case "fleaSale":
+        if (!isGameMode(this.sessionMode)) return this.quarantine("flea", ev.ts);
         this.store.recordFleaSale({ itemId: ev.itemId, amount: ev.amount, ts: ev.ts });
         this.pump.fleaSales++;
         return;
@@ -202,15 +247,21 @@ export class LogWatcher {
 
   private applyRaidSignal(signal: RaidSignal): void {
     const { draft, ts } = signal;
+    const mode = draft.mode;
+    if (!isGameMode(mode)) {
+      // raid on a quarantined plane: never journaled, never emitted as raid.*
+      this.quarantine("raid", ts);
+      return;
+    }
     switch (signal.type) {
       case "created":
         this.store.events.emit("raid.created", { sid: draft.sid, ts });
         return;
       case "confirmed":
-        this.store.events.emit("raid.confirmed", { sid: draft.sid ?? "", map: draft.map ?? "", mode: draft.mode, ts });
+        this.store.events.emit("raid.confirmed", { sid: draft.sid ?? "", map: draft.map ?? "", mode, ts });
         return;
       case "started":
-        this.store.events.emit("raid.started", { sid: draft.sid, map: draft.map, mode: draft.mode, ts });
+        this.store.events.emit("raid.started", { sid: draft.sid, map: draft.map, mode, ts });
         return;
       case "ended":
         this.store.recordRaid(draft, "live", this.session?.version ?? null);
@@ -218,7 +269,7 @@ export class LogWatcher {
         this.store.events.emit("raid.ended", {
           sid: draft.sid,
           map: draft.map,
-          mode: draft.mode,
+          mode,
           ts,
           durationSec: draft.durationSec,
           outcome: draft.outcome,
@@ -231,6 +282,6 @@ export class LogWatcher {
     if (!this.session) return;
     const offsets: Record<string, number> = {};
     for (const [file, { tail }] of this.streams) offsets[file] = tail.offset;
-    this.store.setLogCursor({ session: this.session.name, offsets } satisfies LogCursor);
+    this.store.setLogCursor({ session: this.session.name, offsets, mode: this.sessionMode } satisfies LogCursor);
   }
 }

@@ -1,4 +1,4 @@
-import type { GameMode } from "@tac/shared";
+import type { SessionMode } from "@tac/shared";
 import type { RaidOutcome } from "../events.js";
 import { normalizeLocation, type ParsedEvent } from "./parse.js";
 
@@ -13,8 +13,8 @@ import { normalizeLocation, type ParsedEvent } from "./parse.js";
  *    (application TRACE-NetworkGameCreate) is the same fact and fills gaps
  *  - `GameStarted` (application) → raid clock starts
  *  - `userMatchOver` (push)     → clean raid end (often missing — the game
- *    frequently rotates the websocket); fall back to the post-raid menu
- *    return (`Init: pstrGameVersion`) as an inferred end
+ *    frequently rotates the websocket); fall back to the results-scene unload
+ *    (1.0.6.5+) or menu return (`Init: pstrGameVersion`) as an inferred end
  *  - a repeated shortId on confirm = reconnect into the same raid, not a new one
  *
  * Outcome: the logs contain no survived/died/extract signal (research/03 §2 —
@@ -25,7 +25,8 @@ import { normalizeLocation, type ParsedEvent } from "./parse.js";
 export interface RaidDraft {
   sid: string | null;
   map: string | null;
-  mode: GameMode;
+  /** quarantined planes (`pvp-season`/`unknown`) never reach the journal */
+  mode: SessionMode;
   shortId: string | null;
   queuedAt: string | null;
   startedAt: string | null;
@@ -46,20 +47,40 @@ export type RaidSignal =
 function secondsBetween(a: string | null, b: string | null): number | null {
   if (!a || !b) return null;
   const ms = new Date(b).getTime() - new Date(a).getTime();
-  return Number.isFinite(ms) ? Math.round(ms / 100) / 10 : null;
+  return Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 100) / 10 : null;
 }
 
 export class RaidAssembler {
   private draft: RaidDraft | null = null;
   private lastShortId: string | null = null;
-  mode: GameMode;
+  mode: SessionMode;
 
-  constructor(mode: GameMode = "regular") {
+  constructor(mode: SessionMode = "regular") {
     this.mode = mode;
+  }
+
+  restoreStarted(input: {
+    sid: string | null;
+    map: string | null;
+    mode: SessionMode;
+    ts: string;
+  }): void {
+    this.mode = input.mode;
+    this.draft = {
+      ...this.newDraft(null),
+      sid: input.sid,
+      map: normalizeLocation(input.map ?? "") || null,
+      mode: input.mode,
+      startedAt: input.ts,
+    };
   }
 
   /** Feed one semantic event; returns raid lifecycle signals to act on. */
   next(ev: ParsedEvent): RaidSignal[] {
+    // A resumed tail can replay an event older than the persisted raid start.
+    // It must not close or mutate the newer active raid.
+    if (this.draft?.startedAt && ev.ts < this.draft.startedAt) return [];
+
     switch (ev.kind) {
       case "sessionMode":
         this.mode = ev.mode;
@@ -114,8 +135,9 @@ export class RaidAssembler {
         return this.finish(ev.ts);
       }
 
-      case "menu": {
-        // post-raid menu return = inferred raid end (userMatchOver often absent)
+      case "menu":
+      case "postRaid": {
+        // results/menu return = inferred raid end (userMatchOver often absent)
         if (this.draft?.startedAt) {
           this.draft.endedAt = ev.ts;
           this.draft.durationSec = secondsBetween(this.draft.startedAt, ev.ts);

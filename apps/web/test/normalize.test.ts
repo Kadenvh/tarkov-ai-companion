@@ -40,7 +40,7 @@ describe("normalizePlanResponse", () => {
       buildMs: 5,
       horizon: 10,
       goals: [{ type: "kappa" }],
-      weights: { task: 1, xp: 0.15, criticality: 0.4, mapCost: {} },
+      weights: { task: 1, xp: 0.15, criticality: 0.4 },
       plan: innerPlan,
       foresight: [
         {
@@ -56,6 +56,29 @@ describe("normalizePlanResponse", () => {
         },
       ],
       mapNames: { "5704e3c2d2720bac5b8b4567": "Woods", any: "Any map" },
+      mission: {
+        calibrationEnabled: false,
+        minimumSamples: 3,
+        evidence: {
+          capturedPlanRaids: 5,
+          reviewedPlannedRaids: 2,
+          plannedRaids: 4,
+          reviewCoverage: 0.5,
+          planHits: 1,
+          planHitRate: 0.5,
+          objectiveOpportunities: 6,
+          objectiveAdvances: 2,
+          objectiveHitRate: 1 / 3,
+          averageAdvancesPerReviewedRaid: 1,
+          lowConfidence: true,
+          lastReviewedAt: null,
+          objectives: {},
+          maps: {},
+          tasks: {},
+          history: [],
+          bottlenecks: [],
+        },
+      },
     });
     expect(flat).not.toBeNull();
     expect(flat!.raids).toHaveLength(1);
@@ -64,6 +87,9 @@ describe("normalizePlanResponse", () => {
     expect(flat!.mapNames?.["5704e3c2d2720bac5b8b4567"]).toBe("Woods");
     expect((flat!.warnings as Record<string, unknown[]>)["1"]).toHaveLength(1);
     expect(flat!.goalTaskCount).toBe(257);
+    expect(flat!.mission?.evidence.reviewedPlannedRaids).toBe(2);
+    expect(flat!.mission?.evidence.reviewCoverage).toBe(0.5);
+    expect(flat!.mission?.evidence.objectiveHitRate).toBeCloseTo(1 / 3);
   });
 
   it("passes an already-flat response through and rejects shapes without raids", () => {

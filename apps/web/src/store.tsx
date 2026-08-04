@@ -24,6 +24,7 @@ import type {
   HealthResponse,
   PlanResponse,
   PositionPayload,
+  PreparationState,
   SourceStatusRow,
   StateResponse,
   StoryResponse,
@@ -80,6 +81,22 @@ function saveLocal(key: string, value: unknown): void {
   }
 }
 
+function readRaidBanner(state: StateResponse): RaidBanner | null {
+  const lifecycle = state["raidLifecycle"];
+  if (!lifecycle || typeof lifecycle !== "object") return null;
+  const row = lifecycle as { event?: unknown; payload?: unknown };
+  if (row.event !== "raid.started" && row.event !== "raid.ended") return null;
+  if (!row.payload || typeof row.payload !== "object") return null;
+  const payload = row.payload as { map?: unknown; outcome?: unknown; ts?: unknown };
+  const at = typeof payload.ts === "string" ? Date.parse(payload.ts) : Number.NaN;
+  return {
+    kind: row.event === "raid.started" ? "started" : "ended",
+    at: Number.isFinite(at) ? at : Date.now(),
+    ...(typeof payload.map === "string" ? { map: payload.map } : {}),
+    ...(typeof payload.outcome === "string" ? { outcome: payload.outcome } : {}),
+  };
+}
+
 // ---------- context shape ----------
 
 export interface AppStore {
@@ -94,6 +111,7 @@ export interface AppStore {
   planFetchedAt: number | null;
   planStale: boolean;
   quartermaster: AcquisitionPlan | null;
+  preparation: PreparationState | null;
   story: StoryResponse | null;
   goals: GoalsResponse | null;
   foresight: ForesightWarning[];
@@ -115,6 +133,7 @@ export interface AppStore {
 
   refreshState(): Promise<void>;
   refreshPlan(): Promise<void>;
+  savePreparation(value: Omit<PreparationState, "schemaVersion" | "updatedAt">): Promise<void>;
   refreshStory(): Promise<void>;
   refreshGoals(): Promise<void>;
   refreshAll(): Promise<void>;
@@ -180,6 +199,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
   const [planFetchedAt, setPlanFetchedAt] = useState<number | null>(null);
   const [planStale, setPlanStale] = useState(false);
   const [quartermaster, setQuartermaster] = useState<AcquisitionPlan | null>(null);
+  const [preparation, setPreparation] = useState<PreparationState | null>(null);
   const [story, setStory] = useState<StoryResponse | null>(null);
   const [goals, setGoals] = useState<GoalsResponse | null>(null);
   const [foresight, setForesight] = useState<ForesightWarning[]>([]);
@@ -204,7 +224,9 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
 
   const refreshState = useCallback(async () => {
     try {
-      setStateRaw(await api.get<StateResponse>("/api/state"));
+      const state = await api.get<StateResponse>("/api/state");
+      setStateRaw(state);
+      setRaidBanner(readRaidBanner(state));
     } catch {
       /* toast already pushed by client */
     }
@@ -224,6 +246,20 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
       /* keep the last good plan on screen */
     }
   }, [api, horizon]);
+
+  const refreshPreparation = useCallback(async () => {
+    try {
+      setPreparation(await api.get<PreparationState>("/api/preparation"));
+    } catch {
+      /* preparation view keeps its last good state */
+    }
+  }, [api]);
+
+  const savePreparation = useCallback(async (value: Omit<PreparationState, "schemaVersion" | "updatedAt">) => {
+    const saved = await api.put<PreparationState>("/api/preparation", value);
+    setPreparation(saved);
+    await refreshPlan();
+  }, [api, refreshPlan]);
 
   const refreshStory = useCallback(async () => {
     try {
@@ -253,8 +289,8 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     } catch {
       /* status bar shows offline */
     }
-    await Promise.all([refreshState(), refreshPlan(), refreshStory(), refreshGoals()]);
-  }, [api, refreshState, refreshPlan, refreshStory, refreshGoals]);
+    await Promise.all([refreshState(), refreshPlan(), refreshPreparation(), refreshStory(), refreshGoals()]);
+  }, [api, refreshState, refreshPlan, refreshPreparation, refreshStory, refreshGoals]);
 
   useEffect(() => {
     void refreshAll();
@@ -425,6 +461,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     planFetchedAt,
     planStale,
     quartermaster,
+    preparation,
     story,
     goals,
     foresight,
@@ -440,6 +477,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     dismissToast,
     refreshState,
     refreshPlan,
+    savePreparation,
     refreshStory,
     refreshGoals,
     refreshAll,

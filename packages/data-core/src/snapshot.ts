@@ -10,6 +10,8 @@ export interface SnapshotRef {
   dir: string;
 }
 
+export const ACTIVE_SNAPSHOT_FILE = "ACTIVE";
+
 /** All snapshot version labels on disk, ascending (lexicographic within a major line). */
 export function listSnapshots(): string[] {
   const root = snapshotDir();
@@ -20,10 +22,22 @@ export function listSnapshots(): string[] {
     .sort();
 }
 
-/** Newest snapshot on disk (versions sort lexicographically well enough within a major line). */
+/**
+ * Active snapshot — the explicit `ACTIVE` pin, and only the pin. A missing or
+ * empty pin fails hard: downloads stage inertly and never become the running
+ * world model without `snapshot:activate` (M8.2 / CONTRACTS §1.1).
+ */
 export function latestSnapshot(): SnapshotRef {
-  const version = listSnapshots().at(-1);
-  if (!version) throw new Error(`No snapshots in ${snapshotDir()} — run \`pnpm snapshot\` first`);
+  const activeFile = join(snapshotDir(), ACTIVE_SNAPSHOT_FILE);
+  const version = existsSync(activeFile) ? readFileSync(activeFile, "utf8").trim() : "";
+  if (!version) {
+    throw new Error(
+      `No active snapshot pinned in ${activeFile} — stage with \`pnpm snapshot\`, then promote with \`pnpm snapshot:activate <version>\``,
+    );
+  }
+  if (!snapshotExists(version)) {
+    throw new Error(`Active snapshot ${version} is missing or incomplete in ${snapshotDir()}`);
+  }
   return { version, dir: join(snapshotDir(), version) };
 }
 

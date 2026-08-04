@@ -4,15 +4,16 @@ import type { ModelClient, ChatMessage } from "./model.js";
 import type { ServiceClient } from "./service.js";
 import { buildToolBelt } from "./tools.js";
 import { buildSystemPrompt } from "./grounding.js";
-import { generateBriefing } from "./briefing.js";
+import { generateGroundedBriefing, generateGroundedDebrief } from "./coach.js";
 import { intakeGoals } from "./goals-intake.js";
-import { proposeWeights, FingerprintSchema, MapOutcomeSchema } from "./weights.js";
+import { proposeWeights, FingerprintSchema } from "./weights.js";
 import { BackendUnavailableError, DEFAULT_WEIGHTS, PlannerWeightsSchema } from "./types.js";
 
 /**
  * Agent HTTP surface on port 3142 (CONTRACTS §2/§8):
  *   POST /chat {message, sessionId?} -> {reply, toolCalls}
- *   POST /briefing {raidIndex}       -> {briefing}
+ *   POST /briefing {raidIndex}       -> grounded evidence + narration
+ *   POST /debrief {raidId?}          -> grounded evidence + narration
  *   GET  /health                     -> {ok, backend, serviceReachable}
  *   GET  /propose-weights            -> {proposed, changes, noChange, current}
  *   POST /goals-intake {text}        -> {goals, weights, notes, toolCalls}   (documented addition, SPEC-3)
@@ -26,6 +27,7 @@ const ChatBody = z.object({
   sessionId: z.string().optional(),
 });
 const BriefingBody = z.object({ raidIndex: z.number().int().min(1).max(20).default(1) });
+const DebriefBody = z.object({ raidId: z.number().int().positive().optional() });
 const IntakeBody = z.object({ text: z.string().min(1) });
 
 const MAX_SESSIONS = 32;
@@ -113,8 +115,20 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const parsed = BriefingBody.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
     try {
-      const { briefing, toolCalls } = await generateBriefing(deps.client, deps.service, parsed.data.raidIndex);
-      return reply.send({ briefing, toolCalls });
+      const result = await generateGroundedBriefing(deps.client, deps.service, parsed.data.raidIndex);
+      return reply.send({ ...result, briefing: result.narrative });
+    } catch (err) {
+      const { status, body } = toErrorPayload(err);
+      return reply.code(status).send(body);
+    }
+  });
+
+  app.post("/debrief", async (req, reply) => {
+    const parsed = DebriefBody.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
+    try {
+      const result = await generateGroundedDebrief(deps.client, deps.service, parsed.data.raidId);
+      return reply.send({ ...result, debrief: result.narrative });
     } catch (err) {
       const { status, body } = toErrorPayload(err);
       return reply.code(status).send(body);
@@ -156,14 +170,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       } | null;
       const weights = goalsRaw?.weights ? PlannerWeightsSchema.parse(goalsRaw.weights) : DEFAULT_WEIGHTS;
 
-      const raidsRaw = (await deps.service.get("/api/insights/raids")) as
-        | { byMap?: unknown[] }
-        | unknown[]
-        | null;
-      const rows = Array.isArray(raidsRaw) ? raidsRaw : (raidsRaw?.byMap ?? []);
-      const mapOutcomes = z.array(MapOutcomeSchema).parse(rows);
-
-      const proposal = proposeWeights({ fingerprint, weights, mapOutcomes });
+      const proposal = proposeWeights({ fingerprint, weights });
       return reply.send({ ...proposal, current: weights });
     } catch (err) {
       const { status, body } = toErrorPayload(err);

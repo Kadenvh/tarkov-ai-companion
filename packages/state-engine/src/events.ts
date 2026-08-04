@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import type { GameMode } from "@tac/shared";
+import type { GameMode, SessionMode } from "@tac/shared";
 
 /**
  * Shared event vocabulary — CONTRACTS §3. These payloads are also the WS wire
@@ -26,7 +26,17 @@ export interface EngineEventMap {
   /** itemName is the sold item's 24-hex item id (logs carry ids, not names) */
   "flea.sale": { itemName: string; amount: number; ts: string };
   "position": { map: string | null; x: number; y: number; z: number; filename: string; ts: string };
-  "profile.detected": { profileId: string; mode: GameMode; ts: string };
+  "profile.detected": { profileId: string; mode: SessionMode; ts: string };
+  /**
+   * Activity observed on a quarantined session plane (KORD BREACH seasonal, or
+   * an unrecognized mode) — counted for visibility, never ingested into this
+   * profile. `kind` names what was suppressed.
+   */
+  "session.quarantined": {
+    mode: SessionMode;
+    kind: "session" | "profile" | "quest" | "raid" | "flea";
+    ts: string;
+  };
   /** log-folder version differs from the active data snapshot */
   "patch.detected": { version: string; ts: string };
   /** any store mutation — UI refresh signal */
@@ -39,7 +49,12 @@ export type EngineEventName = keyof EngineEventMap;
 export class EngineEmitter {
   private readonly emitter = new EventEmitter();
 
-  constructor() {
+  constructor(
+    private readonly onEmit?: <K extends EngineEventName>(
+      event: K,
+      payload: EngineEventMap[K],
+    ) => void,
+  ) {
     this.emitter.setMaxListeners(50);
   }
 
@@ -59,6 +74,7 @@ export class EngineEmitter {
   }
 
   emit<K extends EngineEventName>(event: K, payload: EngineEventMap[K]): boolean {
+    this.onEmit?.(event, payload);
     return this.emitter.emit(event, payload);
   }
 }

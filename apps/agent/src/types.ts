@@ -21,12 +21,10 @@ export const PlannerWeightsSchema = z.object({
   task: z.number(),
   xp: z.number(),
   criticality: z.number(),
-  /** map id OR normalizedName -> cost multiplier (>1 aversion, <1 preference) */
-  mapCost: z.record(z.string(), z.number()),
 });
 export type PlannerWeights = z.infer<typeof PlannerWeightsSchema>;
 
-export const DEFAULT_WEIGHTS: PlannerWeights = { task: 1, xp: 0.15, criticality: 0.4, mapCost: {} };
+export const DEFAULT_WEIGHTS: PlannerWeights = { task: 1, xp: 0.15, criticality: 0.4 };
 
 /**
  * One tool invocation as reported to API consumers (CONTRACTS §8 /chat).

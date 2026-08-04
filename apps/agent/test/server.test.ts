@@ -114,6 +114,13 @@ describe("agent HTTP surface (CONTRACTS §8)", () => {
     expect(briefing.trim().split(/\s+/).length).toBeLessThan(200);
   });
 
+  it("POST /debrief returns cited evidence for the latest completed raid", async () => {
+    const res = await app.inject({ method: "POST", url: "/debrief", payload: {} });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ generatedBy: "model", evidence: { kind: "debrief", raid: { id: 42 } } });
+    expect((res.json() as { debrief: string }).debrief).toContain("[ledger]");
+  });
+
   it("POST /goals-intake extracts and persists goals (documented SPEC-3 addition)", async () => {
     const res = await app.inject({
       method: "POST",
@@ -121,9 +128,10 @@ describe("agent HTTP surface (CONTRACTS §8)", () => {
       payload: { text: "Kappa + Savior before prestige, hate Lighthouse" },
     });
     expect(res.statusCode).toBe(200);
-    const body = res.json() as { goals: unknown[]; weights: { mapCost: Record<string, number> }; notes: string[] };
+    const body = res.json() as { goals: unknown[]; notes: string[] };
     expect(body.goals).toContainEqual({ type: "kappa" });
-    expect(body.weights.mapCost["lighthouse"]).toBeGreaterThan(1);
+    expect(body.notes.some((note) => /savior/i.test(note))).toBe(true);
+    expect(body).not.toHaveProperty("weights");
   });
 
   it("GET /health reports backend + service reachability", async () => {
@@ -132,24 +140,23 @@ describe("agent HTTP surface (CONTRACTS §8)", () => {
     expect(res.json()).toMatchObject({ ok: true, backend: "mock", backendAvailable: true, serviceReachable: true });
   });
 
-  it("GET /propose-weights builds a proposal from fingerprint + journal outcomes", async () => {
+  it("GET /propose-weights proposes only global utility changes", async () => {
     const res = await app.inject({ method: "GET", url: "/propose-weights" });
     expect(res.statusCode).toBe(200);
     const body = res.json() as {
-      proposed: { mapCost: Record<string, number> };
+      proposed: { task: number; xp: number };
       changes: { key: string; rationale: string }[];
       current: unknown;
     };
-    // stub: lighthouse 4 deaths of 6 -> aversion; customs favoured + survived -> preference
-    expect(body.proposed.mapCost["lighthouse"]).toBeGreaterThan(1);
-    expect(body.proposed.mapCost["customs"]).toBeLessThan(1);
+    expect(body.proposed.task).toBeGreaterThan(1);
+    expect(body.changes.every((change) => change.key === "task" || change.key === "xp")).toBe(true);
     for (const change of body.changes) expect(change.rationale.length).toBeGreaterThan(10);
     expect(body.current).toBeDefined();
   });
 });
 
 describe("graceful degradation (backend down)", () => {
-  it("/chat and /briefing return 503 with a fix message; /health stays 200", async () => {
+  it("chat returns 503 while Coach falls back deterministically; health stays 200", async () => {
     const downApp = buildServer({ client: new DownClient(), service });
     await downApp.ready();
     try {
@@ -158,7 +165,12 @@ describe("graceful degradation (backend down)", () => {
       expect((chat.json() as { error: string }).error).toMatch(/Fix: Log in with `claude`/);
 
       const briefing = await downApp.inject({ method: "POST", url: "/briefing", payload: { raidIndex: 1 } });
-      expect(briefing.statusCode).toBe(503);
+      expect(briefing.statusCode).toBe(200);
+      expect(briefing.json()).toMatchObject({ generatedBy: "deterministic", evidence: { kind: "briefing" } });
+
+      const debrief = await downApp.inject({ method: "POST", url: "/debrief", payload: {} });
+      expect(debrief.statusCode).toBe(200);
+      expect(debrief.json()).toMatchObject({ generatedBy: "deterministic", evidence: { kind: "debrief" } });
 
       const health = await downApp.inject({ method: "GET", url: "/health" });
       expect(health.statusCode).toBe(200);

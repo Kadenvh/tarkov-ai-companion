@@ -64,10 +64,37 @@ describe("POST /api/state/sync/tarkovtracker (on-demand read feed)", () => {
     expect(body.applied).toMatchObject({ tasks: 2, objectives: 1, hideout: 1, level: true, faction: true });
     expect(body.changed).toBe(true);
     expect(body.quota.readsRemaining).toBe(998);
+    expect(body.reconciliation).toMatchObject({
+      source: "tarkovtracker",
+      authority: "upstream",
+      writeOwner: "tarkovmonitor",
+      differences: { total: 0 },
+    });
 
     expect(app.tac.store.level).toBe(42);
     expect(app.tac.store.faction).toBe("USEC");
     expect(app.tac.store.getTask("66058ccf06ef1d50a60c1f48")).toMatchObject({ failed: true });
+  });
+
+  it("exposes the latest reconciliation receipt for UI and AI grounding", async () => {
+    const sources = buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() });
+    const app = await testApp({ config: withToken(), sources, trackerSyncIntervalMs: 0 });
+
+    await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+    const res = await app.inject({ method: "GET", url: "/api/state/progression-status" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      configured: true,
+      schedulerRunning: false,
+      syncMinutes: 0,
+      lastError: null,
+      reconciliation: {
+        source: "tarkovtracker",
+        authority: "upstream",
+        writeOwner: "tarkovmonitor",
+      },
+    });
   });
 
   it("a second sync of unchanged progress applies nothing (changed:false)", async () => {

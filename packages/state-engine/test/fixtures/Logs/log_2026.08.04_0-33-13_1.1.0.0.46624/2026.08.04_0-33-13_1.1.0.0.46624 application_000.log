@@ -1,0 +1,13 @@
+2026-08-04 00:33:20.000|1.1.0.0.46624|Info|application|Application awaken, updateQueue:'Update'
+2026-08-04 00:34:04.259|1.1.0.0.46624|Info|application|Session mode: Regular
+2026-08-04 00:34:21.826|1.1.0.0.46624|Info|application|Session mode: PvpSeason
+2026-08-04 00:42:48.727|1.1.0.0.46624|Info|application|PrepareSelectedProfileLocally ProfileId:feedbeadfeedbeadfeedbead AccountId:1234567
+2026-08-04 00:42:48.728|1.1.0.0.46624|Info|application|CompleteSelectedProfile ProfileId:feedbeadfeedbeadfeedbead AccountId:1234567
+2026-08-04 00:46:59.494|1.1.0.0.46624|Info|application|GameStarted:82.7(11.36) real:92.31(12.02) diff:9.61
+2026-08-04 01:00:44.811|1.1.0.0.46624|Info|application|Init: pstrGameVersion: Escape from Tarkov 1.1.0.0.46624
+2026-08-04 01:05:00.000|1.1.0.0.46624|Info|application|Session mode: Regular
+2026-08-04 01:05:10.000|1.1.0.0.46624|Info|application|PrepareSelectedProfileLocally ProfileId:0123456789abcdef01234567 AccountId:1234567
+2026-08-04 01:05:10.001|1.1.0.0.46624|Info|application|CompleteSelectedProfile ProfileId:0123456789abcdef01234567 AccountId:1234567
+2026-08-04 01:07:30.000|1.1.0.0.46624|Info|application|GameStarted:45.1(8.20) real:50.02(9.11) diff:4.92
+2026-08-04 01:20:00.000|1.1.0.0.46624|Info|application|Init: pstrGameVersion: Escape from Tarkov 1.1.0.0.46624
+2026-08-04 01:20:01.000|1.1.0.0.46624|Info|application|driveType:SSD swapDriveType:SSD

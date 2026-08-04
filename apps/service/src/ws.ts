@@ -28,6 +28,7 @@ export const ENGINE_EVENTS: readonly EngineEventName[] = [
   "flea.sale",
   "position",
   "profile.detected",
+  "session.quarantined",
   "patch.detected",
   "state.changed",
 ];

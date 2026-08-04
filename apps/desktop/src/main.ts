@@ -12,11 +12,12 @@ import {
   type SidecarConfig,
   type SidecarName,
 } from "./lib/sidecar.js";
+import { startDesktopControlServer, type ControlReply } from "./lib/control.js";
 
 /**
  * @tac/desktop — Electron app shell (SPEC-9 M11.1). The main process is a
  * lifecycle manager: it spawns the existing @tac/service (:3141) and
- * @tac/agent (:3142) as child processes on the system Node 26 runtime,
+ * @tac/agent (:3142) as child processes on the bundled Node 24+ runtime,
  * health-gates the window on `GET /api/health`, renders the web UI the service
  * already serves, and owns the tray + single-instance + clean-shutdown +
  * crash-restart lifecycle.
@@ -33,6 +34,7 @@ const ICON = resolve(RESOURCES, "icon.png");
 
 const DEFAULT_SERVICE_PORT = Number(process.env["TAC_PORT"]) || 3141;
 const DEFAULT_AGENT_PORT = Number(process.env["TAC_AGENT_PORT"]) || 3142;
+const DESKTOP_CONTROL_PORT = Number(process.env["TAC_DESKTOP_CONTROL_PORT"]) || 3140;
 
 interface Sidecar {
   readonly name: SidecarName;
@@ -43,7 +45,10 @@ interface Sidecar {
 }
 
 let mainWindow: BrowserWindow | null = null;
+let compactWindow: BrowserWindow | null = null;
+let compactMode: "raid" | "review" = "raid";
 let tray: Tray | null = null;
+let controlServer: import("node:http").Server | null = null;
 let servicePort = DEFAULT_SERVICE_PORT;
 let shuttingDown = false;
 const sidecars = new Map<SidecarName, Sidecar>();
@@ -197,14 +202,72 @@ function showWindow(): void {
   mainWindow.focus();
 }
 
+function createCompactWindow(mode: "raid" | "review" = "raid"): void {
+  compactMode = mode;
+  compactWindow = new BrowserWindow({
+    width: 420,
+    height: 860,
+    minWidth: 360,
+    minHeight: 520,
+    show: false,
+    alwaysOnTop: true,
+    icon: ICON,
+    backgroundColor: "#0e0f12",
+    title: "Tarkov AI Companion — Raid Panel",
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  compactWindow.once("ready-to-show", () => compactWindow?.show());
+  compactWindow.on("close", (event) => {
+    if (!shuttingDown) {
+      event.preventDefault();
+      compactWindow?.hide();
+    }
+  });
+  compactWindow.on("closed", () => {
+    compactWindow = null;
+  });
+  compactWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void safeOpenExternal(url);
+    return { action: "deny" };
+  });
+  void compactWindow.loadURL(`http://127.0.0.1:${servicePort}?compact=${mode}`);
+}
+
+function showCompactWindow(mode: "raid" | "review" = "raid"): void {
+  if (!compactWindow) {
+    createCompactWindow(mode);
+    return;
+  }
+  if (compactMode !== mode) {
+    compactMode = mode;
+    void compactWindow.loadURL(`http://127.0.0.1:${servicePort}?compact=${mode}`);
+  }
+  if (compactWindow.isMinimized()) compactWindow.restore();
+  compactWindow.show();
+  compactWindow.focus();
+}
+
 function createTray(): void {
   const image = nativeImage.createFromPath(ICON);
   tray = new Tray(image.isEmpty() ? nativeImage.createEmpty() : image.resize({ width: 16, height: 16 }));
   tray.setToolTip("Tarkov AI Companion");
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Show", click: () => showWindow() },
-      { label: "Hide", click: () => mainWindow?.hide() },
+      { label: "Show full app", click: () => showWindow() },
+      { label: "Show raid panel", click: () => showCompactWindow() },
+      { label: "Review latest raid", click: () => showCompactWindow("review") },
+      {
+        label: "Hide windows",
+        click: () => {
+          mainWindow?.hide();
+          compactWindow?.hide();
+        },
+      },
       { type: "separator" },
       { label: "Restart services", click: () => void restartServices() },
       { type: "separator" },
@@ -272,6 +335,39 @@ function registerIpc(): void {
     return undefined;
   });
   ipcMain.handle("app:restartServices", () => restartServices());
+  ipcMain.handle("app:showMain", () => showWindow());
+}
+
+async function proxyService(path: string, method: "GET" | "POST", requestBody?: unknown): Promise<ControlReply> {
+  const response = await fetch(`http://127.0.0.1:${servicePort}${path}`, {
+    method,
+    ...(requestBody === undefined
+      ? {}
+      : { headers: { "content-type": "application/json" }, body: JSON.stringify(requestBody) }),
+  });
+  const body = await response.json().catch(() => ({ error: `service returned ${response.status}` }));
+  return { status: response.status, body };
+}
+
+function startControlServer(): void {
+  controlServer = startDesktopControlServer(
+    DESKTOP_CONTROL_PORT,
+    {
+      showMain: () => showWindow(),
+      showPanel: () => showCompactWindow(),
+      showReview: () => showCompactWindow("review"),
+      hideWindows: () => {
+        mainWindow?.hide();
+        compactWindow?.hide();
+      },
+      restartServices,
+      syncLogs: () => proxyService("/api/sync", "POST"),
+      recordPulse: (score) => proxyService("/api/raid/pulse", "POST", { score }),
+      raidState: () => proxyService("/api/raid/pulse", "GET"),
+    },
+    (error) => log(`Stream Deck control server unavailable on 127.0.0.1:${DESKTOP_CONTROL_PORT}: ${error.message}`),
+  );
+  log(`Stream Deck control server listening on 127.0.0.1:${DESKTOP_CONTROL_PORT}`);
 }
 
 async function main(): Promise<void> {
@@ -285,6 +381,7 @@ async function main(): Promise<void> {
   await app.whenReady();
   registerIpc();
   createTray();
+  startControlServer();
 
   await bootSidecars();
 
@@ -308,6 +405,7 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   shuttingDown = true;
+  controlServer?.close();
   const children = trackedChildren();
   log(`quitting — terminating ${children.length} sidecar(s)`);
   const result = terminateAll(children);

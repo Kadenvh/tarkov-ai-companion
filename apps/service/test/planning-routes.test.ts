@@ -19,13 +19,13 @@ describe("planning routes (CONTRACTS §5.2)", () => {
       url: "/api/goals",
       payload: {
         goals: [{ type: "level", level: 30 }, { type: "lightkeeper" }],
-        weights: { task: 2, xp: 0.5, criticality: 0.1, mapCost: { woods: 1.5 } },
+        weights: { task: 2, xp: 0.5, criticality: 0.1 },
       },
     });
     expect(res.statusCode).toBe(200);
     const body = (await app.inject({ method: "GET", url: "/api/goals" })).json();
     expect(body.goals).toEqual([{ type: "level", level: 30 }, { type: "lightkeeper" }]);
-    expect(body.weights.mapCost).toEqual({ woods: 1.5 });
+    expect(body.weights).toEqual({ task: 2, xp: 0.5, criticality: 0.1 });
     expect(body.isDefault).toBe(false);
   });
 
@@ -34,14 +34,14 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/weights",
-      payload: { weights: { task: 1.3, xp: 0.2, criticality: 0.1, mapCost: { lighthouse: 1.8 } } },
+      payload: { weights: { task: 1.3, xp: 0.2, criticality: 0.1 } },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ ok: true, weights: { task: 1.3, mapCost: { lighthouse: 1.8 } } });
+    expect(res.json()).toMatchObject({ ok: true, weights: { task: 1.3 } });
     // Goals are untouched — still the default — while weights now reflect the apply.
     const goals = (await app.inject({ method: "GET", url: "/api/goals" })).json();
     expect(goals.goals).toEqual([{ type: "kappa" }]);
-    expect(goals.weights.mapCost).toEqual({ lighthouse: 1.8 });
+    expect(goals.weights).toEqual({ task: 1.3, xp: 0.2, criticality: 0.1 });
   });
 
   it("POST /api/weights 400s on a malformed body", async () => {
@@ -70,6 +70,11 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     expect(body.horizon).toBe(3);
     expect(body.plan.raids.length).toBeLessThanOrEqual(3);
     expect(body.plan.raids.length).toBeGreaterThan(0);
+    expect(body.plan.route.mapSequence).toEqual(body.plan.raids.map((raid: { map: string }) => raid.map));
+    expect(body.plan.route.totalUtility).toBeCloseTo(
+      body.plan.route.immediateUtility + body.plan.route.lookaheadUtility,
+      3,
+    );
     expect(body.hash).toMatch(/^[0-9a-f]{16}$/);
     expect(body.buildMs).toBeLessThan(2000);
     // foresight is index-aligned with the planned raids
@@ -85,7 +90,67 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     for (const r of body.plan.raids) {
       expect(typeof body.mapNames[r.map]).toBe("string");
       expect(body.mapNames[r.map]).not.toMatch(/^[0-9a-f]{24}$/);
+      expect(Array.isArray(r.alternatives)).toBe(true);
+      expect(r.routeValue.total).toBe(Number((
+        r.routeValue.immediate + r.routeValue.lookaheadDiscount * r.routeValue.followOn
+      ).toFixed(3)));
+      for (const alternative of r.alternatives) {
+        expect(typeof body.mapNames[alternative.map]).toBe("string");
+        expect(alternative).toHaveProperty("scoreDeltaPct");
+        expect(alternative).toHaveProperty("estimatedRaids");
+      }
     }
+    expect(body.mission).toMatchObject({
+      calibrationEnabled: false,
+      minimumSamples: 3,
+      evidence: {
+        capturedPlanRaids: 0,
+        plannedRaids: 0,
+        reviewedPlannedRaids: 0,
+        reviewCoverage: 0,
+        planHitRate: null,
+        objectiveHitRate: null,
+        lowConfidence: true,
+        tasks: {},
+        history: [],
+        bottlenecks: [],
+      },
+    });
+  });
+
+  it("keeps observed-effort calibration explicit and reversible", async () => {
+    const app = await testApp();
+    const before = (await app.inject({ method: "GET", url: "/api/mission" })).json();
+    expect(before).toMatchObject({ calibrationEnabled: false, minimumSamples: 3 });
+    expect(before.evidence).toMatchObject({
+      capturedPlanRaids: 0,
+      plannedRaids: 0,
+      reviewedPlannedRaids: 0,
+      reviewCoverage: 0,
+      objectiveOpportunities: 0,
+      objectiveAdvances: 0,
+      objectiveHitRate: null,
+      averageAdvancesPerReviewedRaid: null,
+      lowConfidence: true,
+      history: [],
+      bottlenecks: [],
+    });
+
+    const enabled = await app.inject({
+      method: "POST",
+      url: "/api/mission/calibration",
+      payload: { enabled: true },
+    });
+    expect(enabled.statusCode).toBe(200);
+    expect(enabled.json()).toMatchObject({ ok: true, calibrationEnabled: true });
+    expect((await app.inject({ method: "GET", url: "/api/mission" })).json().calibrationEnabled).toBe(true);
+
+    const disabled = await app.inject({
+      method: "POST",
+      url: "/api/mission/calibration",
+      payload: { enabled: false },
+    });
+    expect(disabled.json()).toMatchObject({ ok: true, calibrationEnabled: false });
   });
 
   it("GET /api/plan clamps a garbage horizon to the default", async () => {
@@ -101,14 +166,70 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     expect(Array.isArray(body.items)).toBe(true);
     expect(typeof body.totalRubles).toBe("number");
     expect(Array.isArray(body.craftSchedule)).toBe(true);
+    expect(body.economy).toMatchObject({ budgetRubles: null, maxLossRubles: null });
     if (body.items.length > 0) {
       const item = body.items[0];
       expect(item).toHaveProperty("itemId");
       expect(item).toHaveProperty("count");
       expect(item).toHaveProperty("fir");
+      expect(item).toHaveProperty("reusable");
+      expect(item).toHaveProperty("ownedCount");
+      expect(item).toHaveProperty("shortage");
       expect(item.route).toHaveProperty("kind");
       expect(Array.isArray(item.reasons)).toBe(true);
     }
+  });
+
+  it("persists a validated, profile-scoped preparation profile and applies it", async () => {
+    const app = await testApp();
+    const before = (await app.inject({ method: "GET", url: "/api/preparation" })).json();
+    expect(before).toEqual({
+      schemaVersion: 1,
+      budgetRubles: null,
+      maxLossRubles: null,
+      owned: {},
+      ready: [],
+      updatedAt: null,
+    });
+
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/preparation",
+      payload: {
+        budgetRubles: 250_000,
+        maxLossRubles: 75_000,
+        owned: { item: { total: 3, fir: 1 } },
+        ready: ["item:normal", "item:normal"],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({
+      schemaVersion: 1,
+      budgetRubles: 250_000,
+      maxLossRubles: 75_000,
+      owned: { item: { total: 3, fir: 1 } },
+      ready: ["item:normal"],
+    });
+    expect(saved.json().updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    const quartermaster = (await app.inject({ method: "GET", url: "/api/quartermaster" })).json();
+    expect(quartermaster.economy).toMatchObject({ budgetRubles: 250_000, maxLossRubles: 75_000 });
+  });
+
+  it("rejects impossible FIR ownership and preserves the last valid profile", async () => {
+    const app = await testApp();
+    const rejected = await app.inject({
+      method: "PUT",
+      url: "/api/preparation",
+      payload: {
+        budgetRubles: null,
+        maxLossRubles: null,
+        owned: { item: { total: 1, fir: 2 } },
+        ready: [],
+      },
+    });
+    expect(rejected.statusCode).toBe(400);
+    expect((await app.inject({ method: "GET", url: "/api/preparation" })).json().owned).toEqual({});
   });
 
   it("GET /api/foresight reports pending warnings + story reachability for current goals", async () => {

@@ -16,18 +16,13 @@ afterAll(async () => {
 });
 
 describe("NL goals intake (M4.2)", () => {
-  it("round-trips the canonical example: Kappa + Savior before prestige, hate Lighthouse", async () => {
+  it("extracts goals and story guards without turning map taste into utility", async () => {
     const result = await intakeGoals(new MockClient(), service, "Kappa + Savior before prestige, hate Lighthouse");
 
     // kappa goal
     expect(result.goals).toContainEqual({ type: "kappa" });
-    // lighthouse aversion: mapCost > 1
-    expect(result.weights.mapCost["lighthouse"]).toBeGreaterThan(1);
     // story-ending guard note mentioning the ending by name
     expect(result.notes.some((n) => /savior/i.test(n))).toBe(true);
-    // defaults preserved
-    expect(result.weights.task).toBe(1);
-    expect(result.weights.criticality).toBe(0.4);
   });
 
   it("persists the extraction through the contracted set_goals tool (POST /api/goals)", async () => {
@@ -36,15 +31,14 @@ describe("NL goals intake (M4.2)", () => {
     expect(stub.goalsPosts.length).toBe(before + 1);
     expect(stub.goalsPosts.at(-1)).toMatchObject({
       goals: [{ type: "kappa" }],
-      weights: { mapCost: { lighthouse: 1.5 } },
     });
+    expect(stub.goalsPosts.at(-1)).not.toHaveProperty("weights");
   });
 
-  it("extracts level + lightkeeper goals and map preferences (<1 cost)", async () => {
+  it("extracts level + lightkeeper goals while ignoring map preference", async () => {
     const result = await intakeGoals(new MockClient(), service, "get to level 40 and lightkeeper, love customs");
     expect(result.goals).toContainEqual({ type: "level", level: 40 });
     expect(result.goals).toContainEqual({ type: "lightkeeper" });
-    expect(result.weights.mapCost["customs"]).toBeLessThan(1);
   });
 
   it("recovers when the first forced tool call fails validation (in-loop retry)", async () => {

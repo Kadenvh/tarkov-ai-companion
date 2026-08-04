@@ -173,6 +173,8 @@ export function normalizePlanResponse(raw: unknown): PlanResponse | null {
     }
     out.mapNames = names;
   }
+  const mission = rec(root["mission"]);
+  if (mission) out.mission = mission as unknown as PlanResponse["mission"];
   return out;
 }
 

@@ -1,6 +1,6 @@
 import type { ModelClient } from "./model.js";
 import type { ServiceClient } from "./service.js";
-import { generateBriefing } from "./briefing.js";
+import { generateGroundedBriefing } from "./coach.js";
 
 /**
  * Event-driven replan pipeline (M4.4): subscribe to the service's /ws stream
@@ -143,7 +143,7 @@ export class ReplanPipeline {
     try {
       // fresh plan (the service replans on read; this also warms its cache)
       await this.opts.service.get("/api/plan");
-      const { briefing } = await generateBriefing(this.opts.client, this.opts.service, 1);
+      const { narrative: briefing } = await generateGroundedBriefing(this.opts.client, this.opts.service, 1);
       await this.opts.service.post("/api/notify", {
         title: "Raid over — next raid is ready",
         body: briefing,

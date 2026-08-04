@@ -104,8 +104,7 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
       // M8.2 patch sentinel: mismatch between the installed game and the data snapshot
       gameVersion,
       patchDetected: gameVersion !== null && gameVersion !== snapshotVersion,
-      // M2.7 mirror status (null = no TarkovTracker token configured)
-      trackerSync: rt.mirrorStatus(),
+      progression: rt.progressionStatus(),
     };
   });
 
@@ -143,12 +142,15 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
       objectives: store.getObjectives(),
       hideout: store.getHideout(),
       traders: store.getTraders(),
+      raidLifecycle: store.latestRaidLifecycle(),
       counts: {
         tasksCompleted: tasks.filter((t) => t.complete).length,
         tasksFailed: tasks.filter((t) => t.failed && !t.complete).length,
       },
     };
   });
+
+  app.get("/api/state/progression-status", async () => rt.progressionStatus());
 
   app.post("/api/state/manual", async (req, reply) => {
     const body = ManualBody.safeParse(req.body);
@@ -187,7 +189,6 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
     rt.config.tarkovTrackerToken = body.data.token;
     saveConfig(rt.config, rt.dataDir);
     rt.rebuildSources(); // the read feed must authenticate with the NEW token
-    rt.restartMirror();
     rt.restartTrackerSync(); // scheduled read feed from now on (SPEC-8)
 
     const result = await rt.syncTarkovTracker();
@@ -235,6 +236,7 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
       changed: result.changed,
       fromCache: result.fromCache ?? false,
       ...(result.quota ? { quota: result.quota } : {}),
+      reconciliation: result.reconciliation,
     };
   });
 

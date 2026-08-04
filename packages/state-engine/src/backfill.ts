@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import type { GameMode } from "@tac/shared";
+import { isGameMode, type GameMode, type SessionMode } from "@tac/shared";
 import { listSessionFolders, sessionStreams, type SessionFolder } from "./logs/discover.js";
 import { parseLogFileText, type ParsedEvent } from "./logs/parse.js";
-import { RaidAssembler } from "./logs/raids.js";
+import { RaidAssembler, type RaidSignal } from "./logs/raids.js";
 import type { ProfileStore } from "./store.js";
 
 /**
@@ -10,12 +10,19 @@ import type { ProfileStore } from "./store.js";
  * oldest → newest, reconstructing task state, the raid journal, and flea-sale
  * history with `source='backfill'`.
  *
+ * Mode windows: a session's events are attributed to the `Session mode:` window
+ * they fall in, not to the session as a whole — one game session can switch
+ * between the main character and the KORD BREACH Seasonal Character (EFT 1.1).
+ * Windows on a quarantined plane (`pvp-season`/`unknown`) are counted in
+ * `eventsQuarantined` and never applied.
+ *
  * (profileId, version) breakpoints: sessions are attributed to the PMC profile
- * selected in them (`CompleteSelectedProfile`); sessions for other profiles
- * (e.g. an alt account) are skipped, and every (profileId, version) change
- * across the scan is reported so callers can reason about patch/prestige
- * boundaries. Scav raids inside a matching session carry a different
- * per-raid profileid — they are still this player's raids and are journaled.
+ * selected in them (`CompleteSelectedProfile`) within the target-mode window;
+ * sessions for other profiles (e.g. an alt account) are skipped, and every
+ * (profileId, version) change across the scan is reported so callers can
+ * reason about patch/prestige boundaries. Scav raids inside a matching session
+ * carry a different per-raid profileid — they are still this player's raids
+ * and are journaled.
  *
  * Idempotent: all writes dedupe (quest events on (task,status,ts); raids on
  * sid; flea sales on (item,amount,ts)) — re-running changes nothing.
@@ -43,20 +50,37 @@ export interface BackfillResult {
   questEventsApplied: number;
   raidsRecorded: number;
   fleaSalesRecorded: number;
+  /** quest/flea/raid events observed in quarantined mode windows and suppressed */
+  eventsQuarantined: number;
   breakpoints: BackfillBreakpoint[];
 }
 
 interface SessionScan {
   folder: SessionFolder;
   events: ParsedEvent[];
+  /** first PMC profile selected in the session (breakpoint attribution) */
   profileId: string | null;
-  mode: GameMode;
+  /** first PMC profile selected per session-mode window */
+  profileIdByMode: Partial<Record<SessionMode, string>>;
+  /** modes whose windows contained gameplay-relevant activity */
+  activeModes: Set<SessionMode>;
 }
+
+/** events that make a mode window worth replaying */
+const ACTIVITY_KINDS = new Set<ParsedEvent["kind"]>([
+  "quest",
+  "fleaSale",
+  "matchCreated",
+  "matchConfirmed",
+  "matchFound",
+  "gameStarted",
+  "matchOver",
+]);
 
 function scanSession(folder: SessionFolder): SessionScan {
   const streams = sessionStreams(folder.dir);
   const events: ParsedEvent[] = [];
-  for (const file of [...streams.application, ...streams.pushNotifications]) {
+  for (const file of [...streams.application, ...streams.output, ...streams.pushNotifications]) {
     try {
       events.push(...parseLogFileText(readFileSync(file, "utf8")));
     } catch {
@@ -65,12 +89,18 @@ function scanSession(folder: SessionFolder): SessionScan {
   }
   events.sort((a, b) => a.ts.localeCompare(b.ts));
   let profileId: string | null = null;
-  let mode: GameMode = "regular";
+  let mode: SessionMode = "regular";
+  const profileIdByMode: Partial<Record<SessionMode, string>> = {};
+  const activeModes = new Set<SessionMode>();
   for (const ev of events) {
-    if (ev.kind === "profile" && profileId === null) profileId = ev.profileId;
     if (ev.kind === "sessionMode") mode = ev.mode;
+    if (ev.kind === "profile") {
+      if (profileId === null) profileId = ev.profileId;
+      profileIdByMode[mode] ??= ev.profileId;
+    }
+    if (ACTIVITY_KINDS.has(ev.kind)) activeModes.add(mode);
   }
-  return { folder, events, profileId, mode };
+  return { folder, events, profileId, profileIdByMode, activeModes };
 }
 
 /** Replay all historical sessions into the store. Safe to re-run (idempotent). */
@@ -82,6 +112,7 @@ export function backfillHistory(store: ProfileStore, opts: BackfillOptions): Bac
     questEventsApplied: 0,
     raidsRecorded: 0,
     fleaSalesRecorded: 0,
+    eventsQuarantined: 0,
     breakpoints: [],
   };
 
@@ -92,7 +123,7 @@ export function backfillHistory(store: ProfileStore, opts: BackfillOptions): Bac
   const targetProfile =
     opts.profileId ??
     store.profileId ??
-    [...scans].reverse().find((s) => s.profileId !== null && s.mode === targetMode)?.profileId ??
+    [...scans].reverse().find((s) => s.profileIdByMode[targetMode] !== undefined)?.profileIdByMode[targetMode] ??
     null;
 
   let lastKey: string | null = null;
@@ -107,35 +138,52 @@ export function backfillHistory(store: ProfileStore, opts: BackfillOptions): Bac
       lastKey = key;
     }
 
-    if (scan.mode !== targetMode || (targetProfile !== null && scan.profileId !== null && scan.profileId !== targetProfile)) {
+    const sessionProfile = scan.profileIdByMode[targetMode] ?? null;
+    if (
+      !scan.activeModes.has(targetMode) ||
+      (targetProfile !== null && sessionProfile !== null && sessionProfile !== targetProfile)
+    ) {
       result.sessionsSkipped++;
       continue;
     }
 
-    const assembler = new RaidAssembler(scan.mode);
+    const recordEnded = (signal: RaidSignal): void => {
+      if (signal.type !== "ended") return;
+      if (signal.draft.mode === targetMode) {
+        if (store.recordRaid(signal.draft, "backfill", scan.folder.version) !== null) result.raidsRecorded++;
+      } else if (!isGameMode(signal.draft.mode)) {
+        result.eventsQuarantined++;
+      }
+    };
+
+    const assembler = new RaidAssembler("regular");
+    let currentMode: SessionMode = "regular";
     for (const ev of scan.events) {
+      if (ev.kind === "sessionMode") currentMode = ev.mode;
       switch (ev.kind) {
         case "quest":
-          if (store.applyQuestEvent({ taskId: ev.taskId, status: ev.status, ts: ev.ts }, "backfill", false))
-            result.questEventsApplied++;
+          if (currentMode === targetMode) {
+            if (store.applyQuestEvent({ taskId: ev.taskId, status: ev.status, ts: ev.ts }, "backfill", false))
+              result.questEventsApplied++;
+          } else if (!isGameMode(currentMode)) {
+            result.eventsQuarantined++;
+          }
           break;
         case "fleaSale":
-          if (store.recordFleaSale({ itemId: ev.itemId, amount: ev.amount, ts: ev.ts }, false))
-            result.fleaSalesRecorded++;
+          if (currentMode === targetMode) {
+            if (store.recordFleaSale({ itemId: ev.itemId, amount: ev.amount, ts: ev.ts }, false))
+              result.fleaSalesRecorded++;
+          } else if (!isGameMode(currentMode)) {
+            result.eventsQuarantined++;
+          }
           break;
         default:
-          for (const signal of assembler.next(ev)) {
-            if (signal.type === "ended" && store.recordRaid(signal.draft, "backfill", scan.folder.version) !== null)
-              result.raidsRecorded++;
-          }
+          for (const signal of assembler.next(ev)) recordEnded(signal);
       }
     }
-    for (const signal of assembler.flush()) {
-      if (signal.type === "ended" && store.recordRaid(signal.draft, "backfill", scan.folder.version) !== null)
-        result.raidsRecorded++;
-    }
+    for (const signal of assembler.flush()) recordEnded(signal);
 
-    if (targetProfile !== null && !store.profileId && scan.profileId === targetProfile)
+    if (targetProfile !== null && !store.profileId && sessionProfile === targetProfile)
       store.setMeta("profileId", targetProfile, "backfill");
     result.sessionsReplayed++;
   }

@@ -43,7 +43,7 @@ export interface SpawnPlan {
 export interface BuildSpawnOptions {
   /**
    * Whether the Electron app is running from a packaged build (`app.isPackaged`).
-   * When true we launch the *bundled* sidecar ESM on the *bundled* Node 26
+   * When true we launch the *bundled* sidecar ESM on the *bundled* Node 24+
    * runtime; when false we use the dev path (`node --import tsx <src>`).
    * Injected (not read from `app`) so this stays a pure, unit-testable function.
    */
@@ -56,7 +56,7 @@ export interface BuildSpawnOptions {
    */
   readonly resourcesPath?: string;
   /**
-   * Dev-path runtime override. In dev this is the system Node 26 binary
+   * Dev-path runtime override. In dev this is the system Node 24+ binary
    * (`node`), which runs the TypeScript entry via the tsx loader
    * (`--import tsx`). Ignored in packaged mode.
    */
@@ -95,7 +95,7 @@ function entryPath(cwd: string, entry: string): string {
  * with the sidecar's port injected via its `portEnv` var plus any `extraEnv`.
  * The dev form runs the *same* code path as the package's `start` script (`tsx
  * src/main.ts`). The packaged form runs the standalone bundle produced by
- * build-sidecars.mjs on the Node 26 runtime dropped in by populate-runtime.mjs,
+ * build-sidecars.mjs on the Node 24+ runtime dropped in by populate-runtime.mjs,
  * so the installed app needs neither pnpm nor tsx nor the workspace on disk.
  */
 export function buildSidecarSpawn(cfg: SidecarConfig, options: BuildSpawnOptions = {}): SpawnPlan {

@@ -1,5 +1,5 @@
 /**
- * Tonight's Plan view-model builder (M5.2) — pure functions that merge the
+ * Raid Route view-model builder (M5.2) — pure functions that merge the
  * planner Plan, its per-raid foresight warnings, and the quartermaster
  * AcquisitionPlan into raid-card display structs. No React, fully unit-tested.
  */
@@ -11,6 +11,8 @@ import type {
   PlanResponse,
   PlannedRaid,
   PlannedRaidTask,
+  PlanAlternative,
+  RouteSummary,
 } from "../api/types";
 
 export interface RaidCardVM {
@@ -24,9 +26,12 @@ export interface RaidCardVM {
   levelAfter: number;
   levelUps: number;
   score: number;
+  mapOpportunity: PlannedRaid["mapOpportunity"];
+  routeValue: PlannedRaid["routeValue"];
   warnings: ForesightWarning[];
   /** quartermaster items to have ready before this raid */
   prep: AcquisitionItem[];
+  alternatives: (PlanAlternative & { mapName: string })[];
 }
 
 export interface PlanVM {
@@ -37,6 +42,7 @@ export interface PlanVM {
   remainingGoalTasks: number;
   reachedLevel: number;
   hash: string | null;
+  route: (RouteSummary & { mapSequenceNames: string[] }) | null;
 }
 
 /** Which raid (1-based) an acquisition item must be ready for. */
@@ -96,6 +102,7 @@ export function buildPlanVM(
   // bucket quartermaster items by the raid they must be ready for
   const prepByRaid = new Map<number, AcquisitionItem[]>();
   for (const item of quartermaster?.items ?? []) {
+    if (item.reasons.includes("long-term:free-task")) continue;
     const raid = neededByRaid(item);
     const bucket = prepByRaid.get(raid) ?? [];
     bucket.push(item);
@@ -112,8 +119,14 @@ export function buildPlanVM(
     levelAfter: raid.levelAfter,
     levelUps: Math.max(0, raid.levelAfter - raid.levelBefore),
     score: raid.score,
+    mapOpportunity: raid.mapOpportunity,
+    routeValue: raid.routeValue,
     warnings: warningsForRaid(raid, plan.warnings),
     prep: prepByRaid.get(raid.index) ?? [],
+    alternatives: (raid.alternatives ?? []).map((alternative) => ({
+      ...alternative,
+      mapName: mapName(alternative.map),
+    })),
   }));
 
   return {
@@ -124,5 +137,8 @@ export function buildPlanVM(
     remainingGoalTasks: plan.remainingGoalTasks ?? 0,
     reachedLevel: plan.reachedLevel ?? 0,
     hash: plan.hash ?? null,
+    route: plan.route
+      ? { ...plan.route, mapSequenceNames: plan.route.mapSequence.map(mapName) }
+      : null,
   };
 }

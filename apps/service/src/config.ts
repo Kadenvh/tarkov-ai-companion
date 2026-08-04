@@ -35,12 +35,6 @@ export const ServiceConfig = z.object({
    * on-demand sync via the route still works).
    */
   tarkovTrackerSyncMinutes: z.number().min(0).optional(),
-  /**
-   * Opt-in outbound WRITE mirror (M2.7). OFF by default: the read-mostly stance
-   * treats TarkovMonitor as the owner of the write path so the shared 100/day
-   * write budget isn't double-spent. Only enable if TarkovMonitor is NOT running.
-   */
-  tarkovTrackerWrites: z.boolean().optional(),
   eftPath: z.string().optional(),
   agentUrl: z.string().optional(),
   /**

@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -48,11 +48,132 @@ describe("pumpOnce summary (on-demand pull sync)", () => {
     const empty = mkdtempSync(join(tmpdir(), "tac-empty-logs-"));
     tmpDirs.push(empty);
     const summary = new LogWatcher({ store, logsDir: empty }).pumpOnce();
-    expect(summary).toEqual({ session: null, parsedEvents: 0, quests: 0, fleaSales: 0, raidsEnded: 0 });
+    expect(summary).toEqual({ session: null, parsedEvents: 0, quests: 0, fleaSales: 0, raidsEnded: 0, quarantined: 0 });
+  });
+});
+
+describe("KORD seasonal quarantine (live watcher)", () => {
+  it("suppresses quest/raid/profile ingestion inside a PvpSeason window and applies the regular window", () => {
+    const store = openProfile("seasonal-mix-regular", { memory: true });
+    const quarantined: EngineEventMap["session.quarantined"][] = [];
+    store.events.on("session.quarantined", (p) => quarantined.push(p));
+    const watcher = new LogWatcher({
+      store,
+      logsDir: logsDirWith("log_2026.08.04_0-33-13_1.1.0.0.46624"),
+      snapshotVersion: "1.1.0.0.46624",
+    });
+    const summary = watcher.pumpOnce();
+
+    // regular window still applies: 1 quest started + 1 Customs raid
+    expect(summary.quests).toBe(1);
+    expect(summary.raidsEnded).toBe(1);
+    expect(summary.quarantined).toBeGreaterThan(0);
+    expect(quarantined.length).toBe(summary.quarantined);
+    expect(quarantined.every((q) => q.mode === "pvp-season")).toBe(true);
+    expect(quarantined.map((q) => q.kind)).toContain("quest");
+    expect(quarantined.map((q) => q.kind)).toContain("raid");
+
+    const raids = listRaids(store.db);
+    expect(raids).toHaveLength(1);
+    expect(raids[0]).toMatchObject({ map: "bigmap", mode: "regular" });
+    // the seasonal quest completion and the seasonal PMC identity never land
+    expect(store.getTask("5ae449c386f7744bde357697")).toBeNull();
+    expect(store.getTask("68400926706e0a55e90b0007")).not.toBeNull();
+    expect(store.profileId).toBe("0123456789abcdef01234567");
+  });
+
+  it("restores a quarantined window across a watcher restart (cursor carries the session mode)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tac-seasonal-resume-"));
+    tmpDirs.push(dir);
+    const folder = join(dir, "log_2026.08.04_2-00-00_1.1.0.0.46624");
+    mkdirSync(folder, { recursive: true });
+    const app = join(folder, "2026.08.04_2-00-00_1.1.0.0.46624 application_000.log");
+    const preRestart =
+      "2026-08-04 02:00:05.000|1.1.0.0.46624|Info|application|Session mode: PvpSeason\n" +
+      "2026-08-04 02:00:06.000|1.1.0.0.46624|Info|application|driveType:SSD swapDriveType:SSD\n";
+    writeFileSync(app, preRestart);
+
+    const store = openProfile("seasonal-resume-regular", { memory: true });
+    const first = new LogWatcher({ store, logsDir: dir }).pumpOnce();
+    expect(first.parsedEvents).toBe(1); // the mode line was consumed pre-restart
+
+    // seasonal raid arrives only after the "restart" — a fresh watcher instance
+    writeFileSync(
+      app,
+      preRestart +
+        "2026-08-04 02:10:00.000|1.1.0.0.46624|Info|application|GameStarted:82.7(11.36) real:92.31(12.02) diff:9.61\n" +
+        "2026-08-04 02:25:00.000|1.1.0.0.46624|Info|application|Init: pstrGameVersion: Escape from Tarkov 1.1.0.0.46624\n" +
+        "2026-08-04 02:25:01.000|1.1.0.0.46624|Info|application|driveType:SSD swapDriveType:SSD\n",
+    );
+    const second = new LogWatcher({ store, logsDir: dir }).pumpOnce();
+    expect(second.quarantined).toBeGreaterThan(0);
+    expect(second.raidsEnded).toBe(0);
+    expect(listRaids(store.db)).toHaveLength(0);
   });
 });
 
 describe("live watcher replay (M2.2 acceptance: real 2026-05-25 session)", () => {
+  it("closes a persisted active raid when EFT has moved to a newer session", () => {
+    const store = openProfile("replay-recovery-regular", { memory: true });
+    store.events.emit("raid.started", {
+      sid: "STALE-SID",
+      map: "woods",
+      mode: "regular",
+      ts: "2026-05-25T11:00:00.000",
+    });
+    const watcher = new LogWatcher({
+      store,
+      logsDir: logsDirWith("log_2026.05.25_12-34-11_1.0.5.0.45272"),
+    });
+
+    watcher.pumpOnce();
+
+    const recovered = listRaids(store.db).find((raid) => raid.sid === "STALE-SID");
+    expect(recovered).toMatchObject({
+      map: "woods",
+      startedAt: "2026-05-25T11:00:00.000",
+      endedAt: "2026-05-25T12:34:11",
+    });
+  });
+
+  it("tails the output stream and closes a 1.0.6.5 raid at the results-scene unload", () => {
+    const root = mkdtempSync(join(tmpdir(), "tac-output-logs-"));
+    const name = "log_2026.07.30_9-00-00_1.0.6.5.46221";
+    const session = join(root, name);
+    mkdirSync(session);
+    writeFileSync(
+      join(session, "2026.07.30_9-00-00_1.0.6.5.46221 application_000.log"),
+      [
+        "2026-07-30 09:00:00.000|1.0.6.5.46221|Info|application|TRACE-NetworkGameCreate profileStatus: 'Profileid: test, Status: Busy, Location: Woods, Sid: SID5, shortId: EEEEEE'",
+        "2026-07-30 09:01:00.000|1.0.6.5.46221|Info|application|GameStarted:",
+        "2026-07-30 09:01:01.000|1.0.6.5.46221|Info|application|next entry",
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(session, "2026.07.30_9-00-00_1.0.6.5.46221 output_000.log"),
+      [
+        "2026-07-30 09:37:40.137|1.0.6.5.46221|Warn|output|Unloading the last loaded scene Assets/Scenes/UI/SessionEndUIScene.unity(build index: 50), is not supported.",
+        "2026-07-30 09:37:41.000|1.0.6.5.46221|Info|output|next entry",
+        "",
+      ].join("\n"),
+    );
+    tmpDirs.push(root);
+
+    const store = openProfile("replay-output-regular", { memory: true });
+    const summary = new LogWatcher({ store, logsDir: root }).pumpOnce();
+    const raids = listRaids(store.db);
+
+    expect(summary.raidsEnded).toBe(1);
+    expect(raids).toHaveLength(1);
+    expect(raids[0]).toMatchObject({
+      map: "woods",
+      startedAt: "2026-07-30T09:01:00.000",
+      endedAt: "2026-07-30T09:37:40.137",
+      durationSec: 2200.1,
+    });
+  });
+
   it("detects the Ground Zero raid end-to-end from the real 1.0.5 session logs", () => {
     const store = openProfile("replay-may-regular", { memory: true });
     const emitted: string[] = [];

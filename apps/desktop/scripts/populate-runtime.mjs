@@ -3,9 +3,9 @@
 // without Node/pnpm/tsx installed on the target machine.
 //
 // It copies THIS machine's currently-running Node binary (process.execPath).
-// That binary MUST be Node 26+ because the sidecars rely on `node:sqlite`
+// That binary MUST be Node 24+ because the sidecars rely on stable `node:sqlite`
 // (stable in Node 24+, used by @tac/state-engine) and are built with
-// target:node26. If you run this under an older Node, the installed app will
+// target:node24. If you run this under an older Node, the installed app will
 // fail to open the profile database. The script prints the version it copied so
 // you can confirm.
 //
@@ -32,11 +32,11 @@ const [major] = process.versions.node.split(".").map(Number);
 console.log(`[populate-runtime] source runtime: ${src}`);
 console.log(`[populate-runtime] this Node:      v${process.versions.node}`);
 
-if (!Number.isInteger(major) || major < 26) {
+if (!Number.isInteger(major) || major < 24) {
   console.warn(
     `[populate-runtime] WARNING: this Node is v${process.versions.node}, but the ` +
-      "sidecars need Node 26+ (node:sqlite + target:node26). The bundled runtime " +
-      "will be the wrong version — re-run this under Node 26.",
+      "sidecars need Node 24+ (stable node:sqlite + target:node24). The bundled runtime " +
+      "will be the wrong version — re-run this under Node 24 or newer.",
   );
 }
 

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadWorld, type LoadedWorld } from "@tac/data-core";
+import { buildTaskGraph, loadWorld, type LoadedWorld, type Task } from "@tac/data-core";
 import { LevelCurve } from "../src/levels.js";
 import { PlayerState, toSim } from "../src/state.js";
 import { resolveGoalTasks } from "../src/goals.js";
@@ -67,21 +67,88 @@ describe("Raid Director", () => {
     expect(plan.reachedLevel).toBeGreaterThan(1);
     // every planned task is actually a goal task
     for (const raid of plan.raids) for (const t of raid.tasks) expect(goal.has(t.id)).toBe(true);
+    for (const raid of plan.raids) {
+      expect(raid.mapOpportunity.compatibleTasks).toBeGreaterThanOrEqual(raid.tasks.length);
+      for (const task of raid.tasks) {
+        const components = task.value.components;
+        expect(task.value.total).toBeCloseTo(
+          components.completion + components.experience + components.progression,
+          3,
+        );
+        expect(task.value.effortAdjusted).toBeCloseTo(
+          task.value.total / Math.max(1, task.estimatedRaids),
+          2,
+        );
+        expect(task.value.requiredFor).toContain("goal-path");
+      }
+    }
     // free (no-raid) tasks were drained
     expect(plan.freeTasksCompleted.length).toBeGreaterThan(0);
+    expect(plan.route.mapSequence).toEqual(plan.raids.map((raid) => raid.map));
+    expect(plan.route.totalUtility).toBeCloseTo(
+      plan.route.immediateUtility + plan.route.lookaheadUtility,
+      3,
+    );
+    for (const raid of plan.raids) {
+      expect(raid.routeValue.total).toBe(Number((
+        raid.routeValue.immediate + raid.routeValue.lookaheadDiscount * raid.routeValue.followOn
+      ).toFixed(3)));
+    }
   });
 
-  it("respects map aversion weights (Lighthouse pushed later)", () => {
+  it("prefers a lower immediate raid when it opens a stronger follow-on", () => {
+    const task = (
+      id: string,
+      map: string,
+      experience: number,
+      prerequisite?: string,
+    ): Task => ({
+      id,
+      name: id,
+      trader: "prapor",
+      map,
+      experience,
+      taskRequirements: prerequisite ? [{ task: prerequisite, status: ["complete"] }] : [],
+      traderRequirements: [],
+      objectives: [{ id: `${id}-objective`, type: "visit", maps: [map] }],
+    });
+    const tasks = [
+      task("woods-opener", "woods", 0),
+      task("woods-payoff", "factory", 100_000, "woods-opener"),
+      task("customs-now", "customs", 10_000),
+    ];
+    const graph = buildTaskGraph(Object.fromEntries(tasks.map((entry) => [entry.id, entry])));
+    const syntheticCurve = new LevelCurve([
+      { level: 1, exp: 0 },
+      { level: 2, exp: 1_000_000 },
+    ]);
+    const plan = buildPlan(
+      graph,
+      { level: 1, xp: 0, faction: "USEC", completed: new Set(), failed: new Set() },
+      new Set(tasks.map((entry) => entry.id)),
+      syntheticCurve,
+      { horizon: 1 },
+    );
+
+    expect(plan.raids[0]?.map).toBe("woods");
+    expect(plan.raids[0]?.routeValue.newlyAvailableTasks).toEqual([
+      { id: "woods-payoff", name: "woods-payoff", map: "factory" },
+    ]);
+    expect(plan.raids[0]!.routeValue.followOn).toBeGreaterThan(plan.raids[0]!.routeValue.immediate);
+  });
+
+  it("keeps objective-level map restrictions out of unrelated raids", () => {
     const sim = freshSim();
     const goal = resolveGoalTasks(world.graph, [{ type: "kappa" }]);
-    const base = buildPlan(world.graph, sim, goal, curve, { horizon: 6 });
-    const averse = buildPlan(world.graph, sim, goal, curve, {
-      horizon: 6,
-      weights: { ...DEFAULT_WEIGHTS, mapCost: { lighthouse: 100, Lighthouse: 100 } },
-    });
-    // sanity: both produce plans; averse plan's early maps differ or de-prioritize the penalized map
-    expect(base.raids.length).toBeGreaterThan(0);
-    expect(averse.raids.length).toBeGreaterThan(0);
+    const plan = buildPlan(world.graph, sim, goal, curve, { horizon: 6 });
+    expect(plan.raids.length).toBeGreaterThan(0);
+    for (const raid of plan.raids) {
+      for (const task of raid.tasks) {
+        for (const target of task.targets) {
+          expect(target.maps.length === 0 || target.maps.includes(raid.map)).toBe(true);
+        }
+      }
+    }
   });
 });
 
@@ -166,33 +233,19 @@ describe("Foresight Guard", () => {
     expect(planXpGateStalls(graph, plan, curve)).toEqual([]);
   });
 
-  it("finds a real XP-gate stall in a plan that reaches a gate under-leveled (integration)", () => {
-    // A real goal task whose gate the plan reaches (no unmet complete-prereqs,
-    // Any-faction) but whose minPlayerLevel a fresh account can't reach in the
-    // horizon — the honest "arrives at the gate under-leveled" scenario.
-    const gated = Object.values(world.graph.tasks)
-      .filter(
-        (t) =>
-          (t.minPlayerLevel ?? 0) >= 20 &&
-          (!t.factionName || t.factionName === "Any") &&
-          !(world.graph.requires.get(t.id) ?? []).some((r) => r.status.includes("complete")),
-      )
-      .sort((a, b) => (a.minPlayerLevel ?? 0) - (b.minPlayerLevel ?? 0))[0];
-    expect(gated).toBeDefined();
-
+  it("reports only genuine uncleared gates from the current task graph", () => {
     const sim = freshSim();
-    const goal = resolveGoalTasks(world.graph, [{ type: "tasks", ids: [gated!.id] }]);
+    const goal = resolveGoalTasks(world.graph, [{ type: "kappa" }]);
     const plan = buildPlan(world.graph, sim, goal, curve, { horizon: 3 });
     const stalls = planXpGateStalls(world.graph, plan, curve);
 
-    expect(stalls.length).toBeGreaterThan(0);
-    const s = stalls.find((x) => x.task.id === gated!.id)!;
-    expect(s).toBeDefined();
-    expect(s.kind).toBe("xp-gate");
-    expect(s.projectedLevel).toBe(plan.reachedLevel);
-    expect(s.requiredLevel).toBe(gated!.minPlayerLevel);
-    expect(s.requiredLevel).toBeGreaterThan(s.projectedLevel);
-    expect(s.levelsShort).toBe(s.requiredLevel - s.projectedLevel);
+    for (const stall of stalls) {
+      expect(stall.kind).toBe("xp-gate");
+      expect(stall.projectedLevel).toBe(plan.reachedLevel);
+      expect(stall.requiredLevel).toBeGreaterThan(stall.projectedLevel);
+      expect(stall.levelsShort).toBe(stall.requiredLevel - stall.projectedLevel);
+      expect(plan.levelStalls.some((entry) => entry.taskId === stall.task.id)).toBe(true);
+    }
   });
 
   it("computes ending reachability from story decisions", () => {

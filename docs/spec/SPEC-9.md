@@ -1,6 +1,6 @@
 # SPEC-9 — Desktop App Shell & Packaging (M11)
 
-> Status: **M11.1 + M11.2 shipped** (2026-07-16) — `apps/desktop` produces a 137 MB signed **NSIS `.exe`** (`Tarkov AI Companion-0.1.0-x64.exe`) bundling the shell + service/agent sidecars + a Node 26 runtime + web UI + read-only data. The bundled service is verified booting to a 200 `/api/health` with the real snapshot loaded. **MSI deferred** (WiX needs a committed `.ico` + author). M11.3 auto-update still open. Where this and [CONTRACTS.md](CONTRACTS.md) disagree, CONTRACTS wins. Module **M11**.
+> Status: **M11.1 + M11.2 + M11.4 shipped** — the installable Electron shell and first-party Stream Deck control/status adapter are built. **MSI deferred** (WiX needs a committed `.ico` + author). M11.3 auto-update remains open. Where this and [CONTRACTS.md](CONTRACTS.md) disagree, CONTRACTS wins. Module **M11**.
 
 ## Decision: **Electron**, not Tauri
 
@@ -23,17 +23,30 @@ apps/desktop  (@tac/desktop, Electron main + preload)
   electron-builder.yml   nsis + msi targets, appId, version from root package.json
 ```
 
+`apps/streamdeck` is a sibling distribution adapter. The official Elgato SDK
+plugin calls Electron's loopback-only `127.0.0.1:3140` bridge; Electron proxies
+service actions through its selected runtime port. This keeps window control in
+the shell and prevents the plugin from depending on a hard-coded fallback
+service port.
+
 ## Deliverables (testable)
 
 - **M11.1 Shell + sidecars.** Spawn/supervise service (+agent), health-gate the window, tray, single-instance, clean shutdown. Test: launching the built app serves the UI and `/api/health` is green; quitting leaves no orphan Node processes.
-- **M11.2 Installer.** `pnpm app:dist` → signed-or-unsigned NSIS `.exe` + `.msi` under `dist/`. Test: installer runs, app launches, uninstall removes cleanly. (Code-signing deferred — personal/unsigned first; document SmartScreen prompt.)
+- **M11.2 Installer.** `corepack pnpm app:dist` → signed-or-unsigned NSIS `.exe` under `dist/`; MSI remains deferred. Test: installer runs, app launches, uninstall removes cleanly. (Code-signing deferred — personal/unsigned first; document SmartScreen prompt.)
 - **M11.3 Auto-update (deferred, reserved).** electron-updater feed — out of scope for v1, noted so the app is structured for it (versioned artifacts, update channel).
+- **M11.4 Stream Deck.** First-party actions for app/Panel/Review, on-demand
+  Sync, live raid/pulse status, and pulse 1–5. The official CLI validates,
+  packages, links, and restarts the plugin without raw profile mutation.
 
 ## UI elevation sub-track (the "humiliating UI" fix)
 
-Separate from packaging, tracked here so it ships *with* the app: the renderer stays React/Vite but gets a coherent design system pass to reach the tarkovtracker.org / tarkov.dev bar and the glance-readable second-monitor goal (NORTH-STAR H1). Not fully specced yet — a design pass precedes it (leverage the `dataviz` + `artifact-design` guidance for the stat/plan surfaces). Explicitly **not** a rebuild of what tarkov.dev/TarkovTracker do well (Never-list); it re-skins *our* unique surfaces (Tonight's Plan, Coach debrief, foresight).
+Separate from packaging, the renderer remains React/Vite and now uses the
+TarkovTracker-adapted design system across its unique surfaces. The full-app IA
+is consolidated around Next → Raid Workspace → System; the compact Raid Panel
+reuses the live component. Commodity tracker/map/database surfaces remain with
+their upstream owners.
 
 ## Open questions
 - Code-signing cert (SmartScreen) — personal use can ship unsigned; revisit if distributed (H3).
-- Does the shell embed the `@tac/monitor` window (3143) or launch it on demand? (Default: on-demand.)
+- `@tac/monitor` remains a legacy prototype; the shell uses the native compact Raid Panel instead of embedding it.
 - Bundled Node 26 runtime sourcing for `electron-builder` extraResources (pin the version that ships `node:sqlite`).

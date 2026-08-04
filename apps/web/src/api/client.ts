@@ -51,6 +51,7 @@ export interface ClientOptions {
 export interface ApiClient {
   get<T>(path: string, query?: Record<string, QueryValue>): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  put<T>(path: string, body?: unknown): Promise<T>;
 }
 
 async function readError(res: Response): Promise<ApiError> {
@@ -107,8 +108,14 @@ export function createClient(opts: ClientOptions = {}): ApiClient {
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+          body: JSON.stringify(body ?? {}),
         },
       ),
+    put: <T>(path: string, body?: unknown) =>
+      request<T>(path, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      }),
   };
 }

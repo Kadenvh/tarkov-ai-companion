@@ -1,6 +1,6 @@
 # SPEC-6 — Service daemon (M5.1, M5.6, M8.1–M8.3 glue)
 
-> Phase spec derived from [SPEC.md](../../SPEC.md) modules **M5.1** (daemon), **M5.6** (counter-metric) and the **M8** platform rows, bound by [CONTRACTS.md](CONTRACTS.md) §5. Status: **COMPLETE (2026-07-11)** — `apps/service` built and tested (51/51).
+> Phase spec derived from [SPEC.md](../../SPEC.md) modules **M5.1** (daemon), **M5.6** (counter-metric) and the **M8** platform rows, bound by [CONTRACTS.md](CONTRACTS.md) §5. Status: **COMPLETE; revalidated 2026-08-01** — `apps/service` built and tested (132/132).
 
 ## Objective
 One always-on local process that owns the machine-facing half of the product: watcher hosting, the REST/WS contract every other surface (web, agent) consumes, plan rebuilding, patch sentinel, and the app's own cost accounting.
@@ -39,12 +39,12 @@ Contracted routes implemented exactly: `GET /api/health`, `GET /api/profiles`, `
 - **M5.1** *"survives sleep/wake + game restarts; auto-starts option"* — watchers are polling + self-re-arming (state-engine); daemon holds no game handles, so sleep/wake and game restarts are non-events; graceful shutdown verified; Windows auto-start documented in the README (`schtasks` ONLOGON). **Met** (long-run soak is operational, not testable in CI).
 - **M5.6** *"time-in-app metric visible to us"* — `GET /api/metrics` (requests by route, WS-connected seconds, lifetime totals persisted per profile). **Met.**
 - **M3.2 latency** *"replan < 2 s"* — measured and logged at every boot; ~5 ms cold on the real 1.0.6 snapshot; test asserts `buildMs < 2000`. **Met.**
-- **M8.1 (glue)** — patch detection consumes the log-folder version via the watcher's `patch.detected`; on mismatch the service broadcasts a "run `pnpm snapshot`" notice and flags `/api/health`. The snapshot/diff pipeline itself is data-core's (SPEC-0). **Glue met.**
+- **M8.1 (glue)** — patch detection consumes the log-folder version via the watcher's `patch.detected`; on mismatch the service broadcasts a "run `corepack pnpm snapshot`" notice and flags `/api/health`. The snapshot/diff pipeline itself is data-core's (SPEC-0). **Glue met.**
 - **M8.2** — sentinel live end-to-end: emitter event → WS notice + health flag (tested). The wiki⟷API cross-validation report remains data-core's invariant suite, triggered manually post-snapshot. **Met at service level.**
-- **M8.3** *"fresh-machine setup < 10 min"* — first boot self-creates config + profile DB; zero manual steps beyond `pnpm install && pnpm --filter @tac/service start`. **Met.**
+- **M8.3** *"fresh-machine setup < 10 min"* — `corepack pnpm workspace:init` initializes and validates the machine-local workspace. **Met.**
 
 ## Test evidence
-**51/51 green** (`pnpm --filter @tac/service test`), all through `buildApp()` + `app.inject()` or a real ephemeral-port listen with the global `WebSocket` client: every contracted route + every extension, patch-sentinel health flag + WS notice, plan.updated debounce (two rapid writes → exactly one broadcast, last write wins), multi-client WS fan-out, settings-apply 409 via injected process check and real backup-then-write via temp dirs, TarkovTracker import via injected fetch (success/401-path/unreachable-502), agent proxy 503 + forward + error-mirroring, SPA fallback (never for `/api`), config first-boot/fallback/round-trip. Tests use the real on-disk snapshot world, in-memory profile DBs, and temp data dirs — no network, no real EFT/Documents/data-local writes. Boot smoke-tested live on this machine (port 3199, temp data dir): all subsystem lines clean, real installed version 1.0.6.0.46010 detected, `patchDetected:false`.
+**132/132 green** (`corepack pnpm --filter @tac/service test`), covering contracted routes, mission evidence/calibration, patch state, plan broadcasts, local source projection, agent degradation, static hosting, and ephemeral configuration. Tests use the real snapshot world with in-memory profiles/temp data and never touch live EFT or profile data.
 
 ## Design decisions
 - **Runtime object over Fastify decoration sprawl.** One `ServiceRuntime` carries store/hub/planner/metrics/config; routes take `(app, rt)`. Profile switching swaps the store and rebinds hub + planner + sentinel atomically, flushing metrics to the outgoing store first.
@@ -57,7 +57,7 @@ Contracted routes implemented exactly: `GET /api/health`, `GET /api/profiles`, `
 ## Deviations from CONTRACTS/SPEC
 - None against §5 shapes/paths/status codes. Extensions above are additive and documented here (allowed per the build brief).
 - `GET /api/health` carries two extra fields (`gameVersion`, `patchDetected`) — additive.
-- M8.1's *automatic* snapshot+diff prompt is a notice + health flag, not an auto-run of `pnpm snapshot` (a network fetch should stay user-triggered on a gaming box mid-session).
+- M8.1's snapshot+diff prompt is a notice + health flag, not an automatic `corepack pnpm snapshot` network fetch.
 
 ## Notes for the integration wave
 - `apps/web`: dev-proxy `/api` + `/ws` → 3141; `plan.updated` frames carry `{hash, builtAt, horizon, raids, remainingGoalTasks}` — refetch `GET /api/plan` on hash change. `GET /api/story` already merges player progress; POST `/api/story/progress` from the chapter tracker.

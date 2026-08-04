@@ -101,6 +101,25 @@ describe("raid journal (M2.8)", () => {
     expect(listRaids(store.db)[0]?.outcome).toBe("survived");
   });
 
+  it("repairs an invalid duplicate when the valid raid end arrives", () => {
+    const store = mem();
+    const invalid = {
+      ...draft,
+      endedAt: "2026-07-11T05:00:00.000",
+      durationSec: -651.9,
+    };
+    const id = store.recordRaid(invalid);
+    expect(store.recordRaid(draft)).toBe(id);
+
+    const rows = listRaids(store.db);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id,
+      endedAt: draft.endedAt,
+      durationSec: draft.durationSec,
+    });
+  });
+
   it("flea sales dedupe on (item, amount, ts)", () => {
     const store = mem();
     const sale = { itemId: "6389c8c5dbfd5e4b95197e6b", amount: 397777, ts: "2026-01-30T07:49:59.057" };

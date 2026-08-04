@@ -86,6 +86,14 @@ export function buildToolBelt(service: ServiceClient): AgentTool[] {
       run: async () => jsonResult(await service.get("/api/foresight")),
     },
     {
+      name: "get_progression_status",
+      description:
+        "Fetch progression provenance: whether TarkovTracker is configured, when reconciliation last ran, whether it used cache, what changed, any local values upstream superseded, and that TarkovMonitor owns writes. Use before claiming player progress is fresh or explaining a sync discrepancy.",
+      input: z.object({}),
+      endpoint: "GET /api/state/progression-status",
+      run: async () => jsonResult(await service.get("/api/state/progression-status")),
+    },
+    {
       name: "get_sources_status",
       description:
         "Fetch the health of every external data source the service reads (tarkov.dev, TarkovTracker, EFT wiki, etc.): per-source {id, up, apiVersion?, lastFetch?, cacheAgeSec?, quota?, lastError?}. Use this to answer 'what's my source/data-feed status?' or to warn that a fact may be stale because a source is down.",
@@ -104,7 +112,7 @@ export function buildToolBelt(service: ServiceClient): AgentTool[] {
     {
       name: "set_goals",
       description:
-        "Persist the player's goals and planner weights. goals: array of {type:'kappa'}|{type:'lightkeeper'}|{type:'level',level}|{type:'tasks',ids}. weights: {task,xp,criticality,mapCost} where mapCost maps a map name to a cost multiplier (>1 aversion, <1 preference).",
+        "Persist the player's goals and optional planner weights. Map selection is derived from compatible objectives and progression value, never a user preference multiplier.",
       input: z.object({
         goals: z.array(GoalSchema),
         weights: PlannerWeightsSchema.optional(),

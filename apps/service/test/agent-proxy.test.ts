@@ -18,7 +18,7 @@ describe("agent proxy (CONTRACTS §5.5)", () => {
     expect(res.statusCode).toBe(503);
   });
 
-  it("forwards chat/briefing bodies to the agent and mirrors its response", async () => {
+  it("forwards chat/briefing/debrief bodies to the agent and mirrors its response", async () => {
     const seen: { url: string; body: unknown }[] = [];
     const fakeFetch: typeof fetch = async (input, init) => {
       seen.push({ url: String(input), body: JSON.parse(String(init?.body)) });
@@ -41,14 +41,17 @@ describe("agent proxy (CONTRACTS §5.5)", () => {
 
     expect(seen[0]).toEqual({ url: "http://agent.test/chat", body: { message: "what next?", sessionId: "s1" } });
     expect(seen[1]).toEqual({ url: "http://agent.test/briefing", body: { raidIndex: 0 } });
+    const debrief = await app.inject({ method: "POST", url: "/api/agent/debrief", payload: { raidId: 42 } });
+    expect(debrief.statusCode).toBe(200);
+    expect(seen[2]).toEqual({ url: "http://agent.test/debrief", body: { raidId: 42 } });
   });
 
   it("GET /api/agent/propose-weights forwards to the agent and mirrors its proposal", async () => {
     const seen: string[] = [];
     const proposal = {
-      proposed: { task: 1.3, xp: 0.15, criticality: 0.1, mapCost: { lighthouse: 1.8 } },
-      current: { task: 1, xp: 0.15, criticality: 0.1, mapCost: {} },
-      changes: [{ key: "mapCost.lighthouse", from: 1, to: 1.8, rationale: "you died a lot on Lighthouse" }],
+      proposed: { task: 1.3, xp: 0.15, criticality: 0.1 },
+      current: { task: 1, xp: 0.15, criticality: 0.1 },
+      changes: [{ key: "task", from: 1, to: 1.3, rationale: "reviewed evidence shows task-focused play" }],
       noChange: false,
     };
     const fakeFetch: typeof fetch = async (input) => {

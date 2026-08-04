@@ -67,7 +67,7 @@ export const STUB_PLAN_RESPONSE = {
   buildMs: 5,
   horizon: 10,
   goals: [{ type: "kappa" }],
-  weights: { task: 1, xp: 0.15, criticality: 0.4, mapCost: {} },
+  weights: { task: 1, xp: 0.15, criticality: 0.4 },
   plan: STUB_PLAN,
 };
 
@@ -97,6 +97,40 @@ export const STUB_QM = {
   ],
   totalRubles: 24000,
   craftSchedule: [],
+  economy: {
+    budgetRubles: 200000,
+    requiredSpendRubles: 24000,
+    budgetRemainingRubles: 176000,
+    budgetShortfallRubles: 0,
+    replacementExposureRubles: 31000,
+    maxLossRubles: 100000,
+    overLossLimitRubles: 0,
+    immediateLines: 2,
+    readyLines: 0,
+  },
+};
+
+export const STUB_LEDGER = {
+  schemaVersion: 1,
+  coverage: { raids: 1, completedRaids: 1, incompleteRaids: 0, recent7d: 1, decidedOutcomes: 1, annotated: 1, reviewBacklog: 0, withCompleteLifecycle: 1, withQuestEvidence: 1, withPositions: 1, withPerformance: 0, outcomeCoverage: 1, annotationCoverage: 1 },
+  observations: [{
+    id: 42,
+    sid: "stub-raid",
+    map: "customs",
+    mode: "regular",
+    queuedAt: "2026-07-30T11:00:00.000Z",
+    startedAt: "2026-07-30T11:03:00.000Z",
+    endedAt: "2026-07-30T11:31:00.000Z",
+    queueSec: 180,
+    durationSec: 1680,
+    outcome: "survived",
+    source: "live",
+    version: "1.0",
+    schemaVersion: 1,
+    evidence: { positions: 4, questEvents: 1, perfSamples: 0, connectorReadings: 0 },
+    annotation: { raidXp: 8400, notes: "Use the river crossing again.", tags: ["task"], objectivesAdvanced: ["Secure the bronze pocket watch"], updatedAt: "2026-07-30T11:35:00.000Z" },
+    plan: { hash: "stub-plan-hash-0", capturedAt: "2026-07-30T10:59:00.000Z", map: "customs", tasks: [{ taskId: "task-debut-2", name: "Background Check", targets: [] }] },
+  }],
 };
 
 export const STUB_FORESIGHT = {
@@ -128,6 +162,23 @@ export const STUB_SOURCES_STATUS = [
   { id: "tarkovtracker", up: false, lastError: "no API token configured" },
   { id: "eft-wiki", up: true, cacheAgeSec: 300 },
 ];
+
+export const STUB_PROGRESSION_STATUS = {
+  configured: true,
+  schedulerRunning: true,
+  syncMinutes: 10,
+  lastAttemptAt: "2026-07-30T12:00:00.000Z",
+  lastError: null,
+  reconciliation: {
+    source: "tarkovtracker",
+    authority: "upstream",
+    writeOwner: "tarkovmonitor",
+    observedAt: "2026-07-30T12:00:00.000Z",
+    fromCache: false,
+    applied: { tasks: 2, objectives: 1, hideout: 0, traders: 0, level: false, faction: false },
+    differences: { total: 0, shown: [], truncated: false },
+  },
+};
 
 /** Registered local connectors (service /api/connectors shape). */
 export const STUB_CONNECTORS = [
@@ -204,7 +255,7 @@ export async function startStubService(opts: StubOptions = {}): Promise<StubServ
   const goalsPosts: unknown[] = [];
   const wsClients = new Set<WsSocket>();
   const counters = { planFetches: 0, notifyFailuresLeft: opts.failFirstNotify ? 1 : 0 };
-  let goals: unknown = { goals: [{ type: "kappa" }], weights: { task: 1, xp: 0.15, criticality: 0.4, mapCost: {} } };
+  let goals: unknown = { goals: [{ type: "kappa" }], weights: { task: 1, xp: 0.15, criticality: 0.4 } };
 
   app.get("/api/health", async () => ({
     ok: true,
@@ -214,11 +265,13 @@ export async function startStubService(opts: StubOptions = {}): Promise<StubServ
     gameMode: "regular",
   }));
   app.get("/api/state", async () => STUB_STATE);
+  app.get("/api/state/progression-status", async () => STUB_PROGRESSION_STATUS);
   app.get("/api/plan", async () => {
     counters.planFetches++;
     return STUB_PLAN_RESPONSE;
   });
   app.get("/api/quartermaster", async () => STUB_QM);
+  app.get("/api/ledger", async () => STUB_LEDGER);
   app.get("/api/foresight", async () => STUB_FORESIGHT);
   app.get("/api/sources/status", async () => STUB_SOURCES_STATUS);
   app.get("/api/connectors", async () => STUB_CONNECTORS);

@@ -1,0 +1,81 @@
+2026-08-04 00:45:00.000|1.1.0.0.46624|Info|push-notifications|Got notification | UserMatchCreated
+{
+  "type": "userMatchCreated",
+  "eventId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+  "blockExitButton": true,
+  "blockExitButtonDuration": 0,
+  "showConfirmationPopup": false
+}
+2026-08-04 00:45:20.000|1.1.0.0.46624|Info|push-notifications|Got notification | UserConfirmed
+{
+  "type": "userConfirmed",
+  "eventId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+  "profileid": "feedbeadfeedbeadfeedbead",
+  "profileToken": "feedfacefeedfacefeedfacefeedface",
+  "status": "Busy",
+  "ip": "127.0.0.1",
+  "port": 17010,
+  "sid": "US-SEA03G002_cafebabecafebabecafebabe_04.08.26_09-15-56",
+  "version": "live",
+  "location": "interchange",
+  "raidMode": "Online",
+  "mode": "deathmatch",
+  "shortId": "SEAS01"
+}
+2026-08-04 00:50:00.000|1.1.0.0.46624|Info|push-notifications|Got notification | ChatMessageReceived
+{
+  "type": "new_message",
+  "eventId": "cccccccccccccccccccccccc",
+  "dialogId": "58330581ace78e27b8b10cee",
+  "message": {
+    "_id": "dddddddddddddddddddddddd",
+    "uid": "58330581ace78e27b8b10cee",
+    "type": 12,
+    "dt": 1785000000,
+    "text": "quest finished",
+    "templateId": "5ae449c386f7744bde357697 successMessageText",
+    "hasRewards": true,
+    "maxStorageTime": 1209600
+  }
+}
+2026-08-04 01:05:50.000|1.1.0.0.46624|Info|push-notifications|Got notification | UserMatchCreated
+{
+  "type": "userMatchCreated",
+  "eventId": "eeeeeeeeeeeeeeeeeeeeeeee",
+  "blockExitButton": true,
+  "blockExitButtonDuration": 0,
+  "showConfirmationPopup": false
+}
+2026-08-04 01:06:00.000|1.1.0.0.46624|Info|push-notifications|Got notification | UserConfirmed
+{
+  "type": "userConfirmed",
+  "eventId": "ffffffffffffffffffffffff",
+  "profileid": "0123456789abcdef01234567",
+  "profileToken": "feedfacefeedfacefeedfacefeedface",
+  "status": "Busy",
+  "ip": "127.0.0.1",
+  "port": 17010,
+  "sid": "US-DEN01G002_deadbeefdeadbeefdeadbeef_04.08.26_10-06-00",
+  "version": "live",
+  "location": "bigmap",
+  "raidMode": "Online",
+  "mode": "deathmatch",
+  "shortId": "REGL01"
+}
+2026-08-04 01:10:00.000|1.1.0.0.46624|Info|push-notifications|Got notification | ChatMessageReceived
+{
+  "type": "new_message",
+  "eventId": "abababababababababababab",
+  "dialogId": "58330581ace78e27b8b10cee",
+  "message": {
+    "_id": "cdcdcdcdcdcdcdcdcdcdcdcd",
+    "uid": "58330581ace78e27b8b10cee",
+    "type": 10,
+    "dt": 1785001000,
+    "text": "quest started",
+    "templateId": "68400926706e0a55e90b0007 description",
+    "hasRewards": false,
+    "maxStorageTime": 1209600
+  }
+}
+2026-08-04 01:10:00.001|1.1.0.0.46624|Info|push-notifications|NotificationManager.ProcessMessage | Received notification: Type: ChatMessageReceived, Time: 0, Duration: Default, ShowNotification: False
