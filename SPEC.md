@@ -346,6 +346,14 @@ Raid Workspace state; OBS and broad connector expansion remain parked.
     **TarkovTracker shipped seasonal mode** (their #639 → PR #641); verify
     their new per-mode seasonal token type before wiring any read.
     TarkovMonitor #187 remains open.
+    *First slice shipped (2026-08-06):* the **capture-only seasonal profile**
+    is live — profiles are plane-scoped (`main-pvp-season` ingests only
+    PvpSeason windows; every profile quarantines other planes, closing the
+    old PvE-window leak too), a status-bar profile switcher selects
+    PvP/PvE/Seasonal, planning routes 409 as parked on the seasonal profile,
+    and TarkovTracker sync never touches it. Remaining here: seasonal
+    planning via a validated `pvp-season` snapshot after upstream #852, and
+    a TT seasonal-token read once their token type is verified.
 
 12. **Kappa goal remodel (1.1 Collector rework — research/14):** ✅ shipped
     2026-08-06. The `kappa` goal resolves to the four quest-slot anchors

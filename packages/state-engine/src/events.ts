@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import type { GameMode, SessionMode } from "@tac/shared";
+import type { SessionMode } from "@tac/shared";
 
 /**
  * Shared event vocabulary — CONTRACTS §3. These payloads are also the WS wire
@@ -11,12 +11,13 @@ export type RaidOutcome = "survived" | "died" | "unknown";
 export interface EngineEventMap {
   /** queue entered (push `userMatchCreated` carries no sid yet — null until confirm) */
   "raid.created": { sid: string | null; ts: string };
-  "raid.confirmed": { sid: string; map: string; mode: GameMode; ts: string };
-  "raid.started": { sid: string | null; map: string | null; mode: GameMode; ts: string };
+  /** mode is the raid's session plane — always equal to the emitting profile's own plane */
+  "raid.confirmed": { sid: string; map: string; mode: SessionMode; ts: string };
+  "raid.started": { sid: string | null; map: string | null; mode: SessionMode; ts: string };
   "raid.ended": {
     sid: string | null;
     map: string | null;
-    mode: GameMode;
+    mode: SessionMode;
     ts: string;
     durationSec: number | null;
     outcome: RaidOutcome;

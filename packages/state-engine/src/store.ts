@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { GameMode, isGameMode } from "@tac/shared";
+import { GameMode, SessionMode, isGameMode } from "@tac/shared";
 import { dataLocalDir } from "@tac/data-core";
 import { openDatabase } from "./db.js";
 import { EngineEmitter, type EngineEventMap, type RaidOutcome } from "./events.js";
@@ -313,11 +313,21 @@ export class ProfileStore {
     }
   }
 
-  get gameMode(): GameMode {
-    const raw = this.getMeta("gameMode");
-    const parsed = GameMode.safeParse(raw);
+  /**
+   * The session plane this profile ingests (CONTRACTS §1.1): `regular`/`pve`
+   * are full planning planes; `pvp-season` is the KORD capture-only plane.
+   * Log windows on any OTHER plane are quarantined by the watcher/backfill.
+   */
+  get sessionPlane(): SessionMode {
+    const parsed = SessionMode.safeParse(this.getMeta("gameMode"));
     if (parsed.success) return parsed.data;
-    return this.profileKey.endsWith("-pve") ? "pve" : "regular";
+    return planeForProfileKey(this.profileKey);
+  }
+
+  /** World-data mode. Capture-only planes have no world data — planning is parked there; `regular` is only a display fallback. */
+  get gameMode(): GameMode {
+    const plane = this.sessionPlane;
+    return isGameMode(plane) ? plane : "regular";
   }
 
   get level(): number {
@@ -544,10 +554,10 @@ export class ProfileStore {
    * Returns the row id, or null when it was already journaled.
    */
   recordRaid(draft: RaidDraft, source: EventSource = "live", version: string | null = null): number | null {
-    // Defense in depth: a quarantined session plane (KORD seasonal / unknown
-    // mode) must never be journaled into a GameMode profile. Callers gate on
-    // isGameMode already; this backstop keeps the invariant local to the store.
-    if (!isGameMode(draft.mode)) return null;
+    // Defense in depth: only this profile's own session plane may be
+    // journaled here. Callers window by mode already; this backstop keeps the
+    // invariant local to the store (CONTRACTS §1.1).
+    if (draft.mode !== this.sessionPlane) return null;
     const dupe = draft.sid
       ? (this.db
           .prepare("SELECT id, started_at, ended_at, duration_sec FROM raids WHERE sid = ?")
@@ -972,15 +982,21 @@ export function defaultProfileDir(): string {
   return join(dataLocalDir(), "profiles");
 }
 
+/** Session plane encoded in a profile key's suffix (CONTRACTS §2). */
+export function planeForProfileKey(profileKey: string): SessionMode {
+  if (profileKey.endsWith("-pvp-season")) return "pvp-season";
+  return profileKey.endsWith("-pve") ? "pve" : "regular";
+}
+
 /**
  * Open (creating if needed) the per-profile store.
- * `profileKey` = `<accountLabel>-<gameMode>`, e.g. `main-regular`, `main-pve`.
+ * `profileKey` = `<accountLabel>-<plane>`, e.g. `main-regular`, `main-pve`,
+ * `main-pvp-season` (capture-only).
  */
 export function openProfile(profileKey: string, opts: OpenProfileOptions = {}): ProfileStore {
   if (!/^[\w.-]+$/.test(profileKey)) throw new Error(`invalid profileKey: ${profileKey}`);
   const location = opts.memory ? ":memory:" : join(opts.dir ?? defaultProfileDir(), `${profileKey}.sqlite`);
   const store = new ProfileStore(profileKey, openDatabase(location));
-  const mode: GameMode = profileKey.endsWith("-pve") ? "pve" : "regular";
-  if (store.getMeta("gameMode") === null) store.setMeta("gameMode", mode, "init");
+  if (store.getMeta("gameMode") === null) store.setMeta("gameMode", planeForProfileKey(profileKey), "init");
   return store;
 }

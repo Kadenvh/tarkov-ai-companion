@@ -100,7 +100,9 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
       version: rt.version,
       snapshotVersion,
       profileKey: rt.store.profileKey,
-      gameMode: rt.gameMode,
+      // the active profile's session plane; `pvp-season` is capture-only (SPEC #11)
+      gameMode: rt.plane,
+      planning: rt.planningParked ? "parked" : "active",
       // M8.2 patch sentinel: mismatch between the installed game and the data snapshot
       gameVersion,
       patchDetected: gameVersion !== null && gameVersion !== snapshotVersion,

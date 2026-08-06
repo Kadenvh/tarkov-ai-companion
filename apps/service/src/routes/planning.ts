@@ -66,6 +66,13 @@ const intQuery = (raw: unknown, fallback: number, max: number): number => {
 };
 
 export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime): void {
+  /** capture-only planes (KORD seasonal) have no world data — planning is parked (SPEC #11) */
+  const parkedReply = (reply: { status: (code: number) => { send: (body: unknown) => unknown } }): unknown =>
+    reply.status(409).send({
+      error: "planning parked",
+      reason: "capture-only seasonal profile — raid capture runs, planning resumes on a validated seasonal snapshot",
+    });
+
   app.get("/api/goals", async () => ({
     goals: goalsOf(rt.store),
     weights: weightsOf(rt.store),
@@ -91,16 +98,20 @@ export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime)
     return { ok: true, weights: weightsOf(rt.store) };
   });
 
-  app.get("/api/plan", async (req) => {
+  app.get("/api/plan", async (req, reply) => {
+    if (rt.planningParked) return parkedReply(reply);
     const horizon = intQuery((req.query as Record<string, unknown>)["horizon"], DEFAULT_HORIZON, MAX_HORIZON);
     return rt.planner.get(horizon);
   });
 
-  app.get("/api/mission", async () => ({
-    calibrationEnabled: effortCalibrationEnabled(rt.store),
-    minimumSamples: EFFORT_MINIMUM_SAMPLES,
-    evidence: missionEvidence(rt.store.db, rt.world().mapName),
-  }));
+  app.get("/api/mission", async (req, reply) => {
+    if (rt.planningParked) return parkedReply(reply);
+    return {
+      calibrationEnabled: effortCalibrationEnabled(rt.store),
+      minimumSamples: EFFORT_MINIMUM_SAMPLES,
+      evidence: missionEvidence(rt.store.db, rt.world().mapName),
+    };
+  });
 
   app.post("/api/mission/calibration", async (req, reply) => {
     const body = z.object({ enabled: z.boolean() }).safeParse(req.body);
@@ -131,7 +142,8 @@ export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime)
     return value;
   });
 
-  app.get("/api/quartermaster", async (req) => {
+  app.get("/api/quartermaster", async (req, reply) => {
+    if (rt.planningParked) return parkedReply(reply);
     const raids = intQuery((req.query as Record<string, unknown>)["raids"], 5, MAX_HORIZON);
     const world = rt.world();
     const bundle = rt.planner.get(DEFAULT_HORIZON);
@@ -148,7 +160,8 @@ export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime)
     return applyPreparationState(plan, preparationOf(rt));
   });
 
-  app.get("/api/foresight", async () => {
+  app.get("/api/foresight", async (req, reply) => {
+    if (rt.planningParked) return parkedReply(reply);
     const world = rt.world();
     const goals = goalsOf(rt.store);
     const state = rt.store.toPlayerState();

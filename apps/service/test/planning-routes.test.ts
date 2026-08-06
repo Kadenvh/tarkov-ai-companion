@@ -1,5 +1,7 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { closeApps, testApp } from "./helpers.js";
+import { closeApps, tempDir, testApp } from "./helpers.js";
 
 describe("planning routes (CONTRACTS §5.2)", () => {
   afterEach(closeApps);
@@ -160,6 +162,50 @@ describe("planning routes (CONTRACTS §5.2)", () => {
       payload: { enabled: false },
     });
     expect(disabled.json()).toMatchObject({ ok: true, calibrationEnabled: false });
+  });
+
+  it("parks planning routes on a capture-only seasonal profile (SPEC #11)", async () => {
+    const dataDir = tempDir();
+    writeFileSync(
+      join(dataDir, "config.json"),
+      JSON.stringify({
+        profiles: [
+          { key: "main-regular", label: "Main (PvP)", gameMode: "regular" },
+          { key: "main-pvp-season", label: "Seasonal (KORD)", gameMode: "pvp-season" },
+        ],
+        activeProfile: "main-regular",
+      }),
+    );
+    const app = await testApp({ dataDir });
+
+    // planning is active on the regular profile
+    expect((await app.inject({ method: "GET", url: "/api/plan" })).statusCode).toBe(200);
+
+    const selected = await app.inject({
+      method: "POST",
+      url: "/api/profiles/select",
+      payload: { profileKey: "main-pvp-season" },
+    });
+    expect(selected.statusCode).toBe(200);
+    expect(selected.json()).toMatchObject({ ok: true, gameMode: "pvp-season" });
+
+    const health = (await app.inject({ method: "GET", url: "/api/health" })).json();
+    expect(health.gameMode).toBe("pvp-season");
+    expect(health.planning).toBe("parked");
+
+    for (const url of ["/api/plan", "/api/quartermaster", "/api/foresight", "/api/mission"]) {
+      const res = await app.inject({ method: "GET", url });
+      expect(res.statusCode, url).toBe(409);
+      expect(res.json().error).toBe("planning parked");
+    }
+
+    // raid capture endpoints stay live on the seasonal profile
+    expect((await app.inject({ method: "GET", url: "/api/insights/raids" })).statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/api/ledger" })).statusCode).toBe(200);
+
+    // and switching back restores planning
+    await app.inject({ method: "POST", url: "/api/profiles/select", payload: { profileKey: "main-regular" } });
+    expect((await app.inject({ method: "GET", url: "/api/plan" })).statusCode).toBe(200);
   });
 
   it("GET /api/plan clamps a garbage horizon to the default", async () => {

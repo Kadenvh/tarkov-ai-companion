@@ -9,7 +9,7 @@ import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "./store";
 import { mapDisplayName } from "./lib/maps";
 import { shouldOpenRaidWorkspace } from "./lib/raidNavigation";
-import type { SyncResponse, TarkovTrackerSyncResponse } from "./api/types";
+import type { ProfilesResponse, SyncResponse, TarkovTrackerSyncResponse } from "./api/types";
 import { TonightsPlan } from "./views/TonightsPlan";
 import { ThisRaidView } from "./views/ThisRaid";
 import { GoalsView } from "./views/Goals";
@@ -148,6 +148,46 @@ function SyncLogsButton(): ReactNode {
   );
 }
 
+function ProfileSwitcher(): ReactNode {
+  const { api, health, pushToast } = useApp();
+  const [profiles, setProfiles] = useState<ProfilesResponse | null>(null);
+  useEffect(() => {
+    void api
+      .get<ProfilesResponse>("/api/profiles")
+      .then(setProfiles)
+      .catch(() => setProfiles(null));
+  }, [api, health?.profileKey]);
+
+  const entries = profiles?.profiles ?? [];
+  if (entries.length <= 1) return <strong>{health?.profileKey ?? "no profile"}</strong>;
+  const active = profiles?.activeProfile ?? health?.profileKey ?? "";
+
+  const switchTo = async (profileKey: string): Promise<void> => {
+    if (profileKey === active) return;
+    try {
+      await api.post("/api/profiles/select", { profileKey });
+      // the service swaps store/watchers/planner wholesale — reload keeps every view honest
+      location.reload();
+    } catch {
+      pushToast("error", "Profile switch failed — see the service log.", "Profiles");
+    }
+  };
+
+  return (
+    <select
+      value={active}
+      onChange={(event) => void switchTo(event.target.value)}
+      title="Switch active profile (PvP / PvE / Seasonal)"
+    >
+      {entries.map((profile) => (
+        <option key={profile.key} value={profile.key}>
+          {profile.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function StatusBar(): ReactNode {
   const { health, player, wsStatus, goals } = useApp();
   const goalLabels = (goals?.goals ?? []).map((g) => {
@@ -179,11 +219,22 @@ function StatusBar(): ReactNode {
       <div className="stat">
         <span className="k">Profile</span>
         <span className="v">
-          <strong>{health?.profileKey ?? "no profile"}</strong>
+          <ProfileSwitcher />
           {health?.gameMode ? (
             <>
               {" "}
               <span className={`modechip ${modeClass}`}>{health.gameMode}</span>
+            </>
+          ) : null}
+          {health?.planning === "parked" ? (
+            <>
+              {" "}
+              <span
+                className="modechip pvp"
+                title="Capture-only seasonal profile: raids are journaled from logs; planning resumes once a validated seasonal snapshot exists (SPEC #11)"
+              >
+                capture-only
+              </span>
             </>
           ) : null}
         </span>

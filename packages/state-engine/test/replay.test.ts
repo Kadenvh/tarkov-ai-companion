@@ -82,6 +82,31 @@ describe("KORD seasonal quarantine (live watcher)", () => {
     expect(store.profileId).toBe("0123456789abcdef01234567");
   });
 
+  it("a capture-only seasonal profile ingests ONLY PvpSeason windows (mirror of the regular case)", () => {
+    const store = openProfile("seasonal-mix-pvp-season", { memory: true });
+    const quarantined: EngineEventMap["session.quarantined"][] = [];
+    store.events.on("session.quarantined", (p) => quarantined.push(p));
+    const watcher = new LogWatcher({
+      store,
+      logsDir: logsDirWith("log_2026.08.04_0-33-13_1.1.0.0.46624"),
+      snapshotVersion: "1.1.0.0.46624",
+    });
+    const summary = watcher.pumpOnce();
+
+    // the seasonal Interchange raid IS journaled here; the regular Customs raid is not
+    const raids = listRaids(store.db);
+    expect(raids).toHaveLength(1);
+    expect(raids[0]).toMatchObject({ map: "interchange", mode: "pvp-season" });
+    expect(summary.raidsEnded).toBe(1);
+    // the seasonal quest completion lands; the regular quest start is quarantined
+    expect(store.getTask("5ae449c386f7744bde357697")).not.toBeNull();
+    expect(store.getTask("68400926706e0a55e90b0007")).toBeNull();
+    // the seasonal PMC becomes THIS profile's identity; regular windows counted out
+    expect(store.profileId).toBe("feedbeadfeedbeadfeedbead");
+    expect(summary.quarantined).toBeGreaterThan(0);
+    expect(quarantined.every((q) => q.mode === "regular")).toBe(true);
+  });
+
   it("restores a quarantined window across a watcher restart (cursor carries the session mode)", () => {
     const dir = mkdtempSync(join(tmpdir(), "tac-seasonal-resume-"));
     tmpDirs.push(dir);

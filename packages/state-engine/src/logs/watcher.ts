@@ -1,4 +1,4 @@
-import { isGameMode, type SessionMode } from "@tac/shared";
+import type { SessionMode } from "@tac/shared";
 import type { ProfileStore } from "../store.js";
 import { findLogsDir, detectInstallDir, listSessionFolders, sessionStreams, type SessionFolder } from "./discover.js";
 import { LogEntryParser, parseEntry, type ParsedEvent } from "./parse.js";
@@ -53,6 +53,8 @@ export interface PumpSummary {
 
 export class LogWatcher {
   private readonly store: ProfileStore;
+  /** this profile's session plane — the ONLY plane it ingests (CONTRACTS §1.1) */
+  private readonly plane: SessionMode;
   private readonly logsDir: string | null;
   private readonly snapshotVersion: string | null;
   private readonly intervalMs: number;
@@ -71,6 +73,7 @@ export class LogWatcher {
 
   constructor(opts: LogWatcherOptions) {
     this.store = opts.store;
+    this.plane = opts.store.sessionPlane;
     this.logsDir = opts.logsDir ?? (() => {
       const install = detectInstallDir();
       return install ? findLogsDir(install) : null;
@@ -138,7 +141,7 @@ export class LogWatcher {
     }
     this.session = next;
     this.streams = new Map();
-    this.assembler = new RaidAssembler(this.store.gameMode);
+    this.assembler = new RaidAssembler(this.plane);
     this.currentMap = null;
 
     const cursor = this.resume ? this.store.getLogCursor<LogCursor>() : null;
@@ -190,9 +193,9 @@ export class LogWatcher {
     this.store.events.emit("patch.detected", { version: newest.version, ts: new Date().toISOString() });
   }
 
-  /** current session plane — quarantined (`pvp-season`/`unknown`) suppresses all state writes */
+  /** current log session mode — anything ≠ this profile's plane suppresses all state writes */
   private get sessionMode(): SessionMode {
-    return this.assembler?.mode ?? this.store.gameMode;
+    return this.assembler?.mode ?? this.plane;
   }
 
   private quarantine(kind: "session" | "profile" | "quest" | "raid" | "flea", ts: string): void {
@@ -206,11 +209,11 @@ export class LogWatcher {
       case "sessionMode": {
         const previous = assembler?.mode;
         if (assembler) assembler.mode = ev.mode;
-        if (!isGameMode(ev.mode) && previous !== ev.mode) this.quarantine("session", ev.ts);
+        if (ev.mode !== this.plane && previous !== ev.mode) this.quarantine("session", ev.ts);
         return;
       }
       case "profile":
-        if (isGameMode(this.sessionMode)) {
+        if (this.sessionMode === this.plane) {
           if (!this.store.profileId) this.store.setMeta("profileId", ev.profileId, "profile");
         } else {
           this.quarantine("profile", ev.ts);
@@ -226,12 +229,12 @@ export class LogWatcher {
         this.currentMap = ev.rawLocation;
         return;
       case "quest":
-        if (!isGameMode(this.sessionMode)) return this.quarantine("quest", ev.ts);
+        if (this.sessionMode !== this.plane) return this.quarantine("quest", ev.ts);
         this.store.applyQuestEvent({ taskId: ev.taskId, status: ev.status, ts: ev.ts }, "live");
         this.pump.quests++;
         return;
       case "fleaSale":
-        if (!isGameMode(this.sessionMode)) return this.quarantine("flea", ev.ts);
+        if (this.sessionMode !== this.plane) return this.quarantine("flea", ev.ts);
         this.store.recordFleaSale({ itemId: ev.itemId, amount: ev.amount, ts: ev.ts });
         this.pump.fleaSales++;
         return;
@@ -248,8 +251,8 @@ export class LogWatcher {
   private applyRaidSignal(signal: RaidSignal): void {
     const { draft, ts } = signal;
     const mode = draft.mode;
-    if (!isGameMode(mode)) {
-      // raid on a quarantined plane: never journaled, never emitted as raid.*
+    if (mode !== this.plane) {
+      // raid on another plane: never journaled here, never emitted as raid.*
       this.quarantine("raid", ts);
       return;
     }
