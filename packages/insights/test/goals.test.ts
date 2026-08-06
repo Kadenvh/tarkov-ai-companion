@@ -44,6 +44,8 @@ describe("parseGoal", () => {
     expect(parseGoal("level:40")).toEqual({ kind: "level", target: 40 });
     expect(parseGoal("tasks:150")).toEqual({ kind: "tasks", target: 150 });
     expect(parseGoal("kappa")).toEqual({ kind: "tasks", target: KAPPA_TASK_TARGET });
+    // live callers pass the active snapshot's kappaRequired count (M1.6: versioned, not constant)
+    expect(parseGoal("kappa", 42)).toEqual({ kind: "tasks", target: 42 });
     expect(parseGoal("kappa:300")).toEqual({ kind: "tasks", target: 300 });
   });
 

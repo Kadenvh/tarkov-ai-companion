@@ -33,7 +33,11 @@ export interface GoalSpec {
   target: number;
 }
 
-/** Kappa requires this many tasks (SPEC.md M1.6 invariant); default tasks target. */
+/**
+ * Fallback kappa task count when the caller cannot supply one. Counts are
+ * versioned snapshot facts (SPEC M1.6) — live callers must pass the active
+ * snapshot's `kappaRequired` count instead of trusting this constant.
+ */
 export const KAPPA_TASK_TARGET = 257;
 
 /**
@@ -42,11 +46,11 @@ export const KAPPA_TASK_TARGET = 257;
  * Returns null for a missing / blank / unparseable value so the route can
  * degrade to a plain net-worth trajectory with no projection.
  */
-export function parseGoal(raw: string | null | undefined): GoalSpec | null {
+export function parseGoal(raw: string | null | undefined, kappaTarget: number = KAPPA_TASK_TARGET): GoalSpec | null {
   if (raw == null) return null;
   const trimmed = raw.trim().toLowerCase();
   if (trimmed === "") return null;
-  if (trimmed === "kappa") return { kind: "tasks", target: KAPPA_TASK_TARGET };
+  if (trimmed === "kappa") return { kind: "tasks", target: kappaTarget };
 
   const [kindRaw, valueRaw] = trimmed.split(":", 2);
   const value = valueRaw === undefined ? NaN : Number(valueRaw);
@@ -60,8 +64,8 @@ export function parseGoal(raw: string | null | undefined): GoalSpec | null {
     case "tasks":
       return pos ? { kind: "tasks", target: Math.floor(value) } : null;
     case "kappa":
-      // "kappa" or "kappa:<n>" — an explicit count overrides the default 257.
-      return { kind: "tasks", target: pos ? Math.floor(value) : KAPPA_TASK_TARGET };
+      // "kappa" or "kappa:<n>" — an explicit count overrides the caller's target.
+      return { kind: "tasks", target: pos ? Math.floor(value) : kappaTarget };
     default:
       return null;
   }
