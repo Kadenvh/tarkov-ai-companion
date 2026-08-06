@@ -25,6 +25,8 @@ export interface SimState {
   faction: "USEC" | "BEAR" | undefined;
   completed: Set<string>;
   failed: Set<string>;
+  /** trader id -> reputation, accrued from task finishRewards along the plan (SPEC #12) */
+  traderRep: Record<string, number>;
 }
 
 export function toSim(state: PlayerState, xpForLevel: (l: number) => number): SimState {
@@ -34,5 +36,6 @@ export function toSim(state: PlayerState, xpForLevel: (l: number) => number): Si
     faction: state.faction,
     completed: new Set(state.completedTasks),
     failed: new Set(state.failedTasks),
+    traderRep: { ...state.traderRep },
   };
 }

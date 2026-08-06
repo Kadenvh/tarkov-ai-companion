@@ -8,6 +8,7 @@ import type {
   AcquisitionItem,
   AcquisitionPlan,
   ForesightWarning,
+  LoyaltyProgress,
   PlanResponse,
   PlannedRaid,
   PlannedRaidTask,
@@ -43,6 +44,8 @@ export interface PlanVM {
   reachedLevel: number;
   hash: string | null;
   route: (RouteSummary & { mapSequenceNames: string[] }) | null;
+  /** Kappa loyalty receipt (SPEC #12) — null when no kappa goal is active */
+  loyalty: LoyaltyProgress | null;
 }
 
 /** Which raid (1-based) an acquisition item must be ready for. */
@@ -140,5 +143,6 @@ export function buildPlanVM(
     route: plan.route
       ? { ...plan.route, mapSequenceNames: plan.route.mapSequence.map(mapName) }
       : null,
+    loyalty: plan.loyaltyProgress ?? null,
   };
 }

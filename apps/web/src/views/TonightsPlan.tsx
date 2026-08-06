@@ -388,6 +388,31 @@ export function TonightsPlan(): ReactNode {
                   </div>
                 </details>
               ) : null}
+              {vm.loyalty ? (
+                <details className="mission-alternatives">
+                  <summary>
+                    Kappa loyalty · {vm.loyalty.perTrader.filter((t) => t.met).length}/{vm.loyalty.perTrader.length}{" "}
+                    traders at LL4 {vm.loyalty.fence.met ? "· Fence ready" : "· Fence lagging"}
+                  </summary>
+                  <div className="route-milestones">
+                    {vm.loyalty.perTrader.map((target) => (
+                      <span key={target.trader} className="chip">
+                        {target.name} · {target.reputation.toFixed(2)}/{target.targetReputation.toFixed(2)} rep
+                        {target.met
+                          ? target.projectedRaid
+                            ? ` · LL4 after Raid ${target.projectedRaid}`
+                            : " · LL4 ready"
+                          : " · beyond horizon"}
+                      </span>
+                    ))}
+                    <span className="chip">
+                      {vm.loyalty.fence.name} · {vm.loyalty.fence.reputation.toFixed(1)}/
+                      {vm.loyalty.fence.targetReputation.toFixed(1)} Scav karma
+                      {vm.loyalty.fence.met ? " · ready" : ` · ${vm.loyalty.fence.guidance}`}
+                    </span>
+                  </div>
+                </details>
+              ) : null}
             </div>
           ) : null}
 

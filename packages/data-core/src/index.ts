@@ -3,6 +3,7 @@ export * from "./paths.js";
 export * from "./snapshot.js";
 export * from "./tasks.js";
 export * from "./graph.js";
+export * from "./kappa.js";
 export * from "./invariants.js";
 export * from "./diff.js";
 export * from "./validate.js";

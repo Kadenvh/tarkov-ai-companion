@@ -25,7 +25,8 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     expect(res.statusCode).toBe(200);
     const body = (await app.inject({ method: "GET", url: "/api/goals" })).json();
     expect(body.goals).toEqual([{ type: "level", level: 30 }, { type: "lightkeeper" }]);
-    expect(body.weights).toEqual({ task: 2, xp: 0.5, criticality: 0.1 });
+    // loyalty was added in SPEC #12; omitted on write → schema default fills it
+    expect(body.weights).toEqual({ task: 2, xp: 0.5, criticality: 0.1, loyalty: 0.5 });
     expect(body.isDefault).toBe(false);
   });
 
@@ -41,7 +42,7 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     // Goals are untouched — still the default — while weights now reflect the apply.
     const goals = (await app.inject({ method: "GET", url: "/api/goals" })).json();
     expect(goals.goals).toEqual([{ type: "kappa" }]);
-    expect(goals.weights).toEqual({ task: 1.3, xp: 0.2, criticality: 0.1 });
+    expect(goals.weights).toEqual({ task: 1.3, xp: 0.2, criticality: 0.1, loyalty: 0.5 });
   });
 
   it("POST /api/weights 400s on a malformed body", async () => {
@@ -77,6 +78,14 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     );
     expect(body.hash).toMatch(/^[0-9a-f]{16}$/);
     expect(body.buildMs).toBeLessThan(2000);
+    // default goal is kappa → the SPEC #12 loyalty receipt rides along
+    expect(body.plan.loyaltyProgress).toBeDefined();
+    expect(body.plan.loyaltyProgress.perTrader).toHaveLength(7);
+    expect(body.plan.loyaltyProgress.fence).toMatchObject({ name: "Fence", targetReputation: 3 });
+    for (const target of body.plan.loyaltyProgress.perTrader) {
+      expect(target.targetReputation).toBeGreaterThan(0);
+      expect(typeof target.met).toBe("boolean");
+    }
     // foresight is index-aligned with the planned raids
     expect(body.foresight).toHaveLength(body.plan.raids.length);
     expect(body.foresight[0]).toMatchObject({ raidIndex: body.plan.raids[0].index });

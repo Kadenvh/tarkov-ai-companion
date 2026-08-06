@@ -230,6 +230,27 @@ export function loyaltyLevelFor(trader: MarketTrader, playerLevel: number, rep =
   return best;
 }
 
+/**
+ * Load only the trader roster (id, display name, loyalty thresholds) — a tiny
+ * read vs {@link loadMarket}, safe to call per plan rebuild (SPEC #12 loyalty
+ * targets). Parse issues are tolerated the same way loadMarket tolerates them.
+ */
+export function loadTraders(mode: GameMode = "regular", ref: SnapshotRef = latestSnapshot()): Record<string, MarketTrader> {
+  const issues: string[] = [];
+  const traderStrings = loadStrings(ref, mode, "traders");
+  const traders: Record<string, MarketTrader> = {};
+  for (const t of parseRecord(loadRaw(ref, mode, "traders"), RawTrader, "traders", issues)) {
+    traders[t.id] = {
+      id: t.id,
+      name: tr(traderStrings, t.name ?? `${t.id} Nickname`),
+      ...(t.normalizedName ? { normalizedName: t.normalizedName } : {}),
+      currency: t.currency ?? "RUB",
+      levels: t.levels,
+    };
+  }
+  return traders;
+}
+
 function parseArray<S extends z.ZodTypeAny>(
   raw: unknown,
   schema: S,

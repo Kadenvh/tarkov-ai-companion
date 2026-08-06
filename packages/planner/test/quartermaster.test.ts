@@ -120,7 +120,7 @@ function mkPlan(raids: { map: string; taskIds: string[] }[], freeIds: string[] =
         value: {
           total: 1,
           effortAdjusted: 1,
-          components: { completion: 1, experience: 0, progression: 0 },
+          components: { completion: 1, experience: 0, progression: 0, loyalty: 0 },
           experience: 0,
           downstreamGoalTasks: 0,
           directUnlocks: [],

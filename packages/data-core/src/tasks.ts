@@ -50,6 +50,14 @@ export const Task = z
     lightkeeperRequired: z.boolean().optional(),
     taskRequirements: z.array(TaskRequirement),
     traderRequirements: z.array(TraderRequirement),
+    /** trader reputation deltas granted on completion — drives loyalty simulation (SPEC #12) */
+    finishRewards: z
+      .object({
+        traderStanding: z.array(z.object({ trader: z.string(), standing: z.number() })).optional(),
+      })
+      .passthrough()
+      .nullable()
+      .optional(),
     objectives: z.array(Objective),
     failConditions: z.array(Objective).optional(),
     availableDelaySecondsMin: z.number().nullable().optional(),

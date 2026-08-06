@@ -37,9 +37,43 @@ export interface PlannerWeights {
   task: number;
   xp: number;
   criticality: number;
+  /** weight on trader-reputation gains toward unmet Kappa loyalty targets (SPEC #12) */
+  loyalty: number;
 }
 
-export const DEFAULT_WEIGHTS: PlannerWeights = { task: 1, xp: 0.15, criticality: 0.4 };
+export const DEFAULT_WEIGHTS: PlannerWeights = { task: 1, xp: 0.15, criticality: 0.4, loyalty: 0.5 };
+
+/** One rep point of progress toward an unmet loyalty target ≈ this many weight units. */
+const REP_SCALE = 100;
+
+export interface LoyaltyTraderTarget {
+  trader: string;
+  name: string;
+  levelGoal: number;
+  requiredPlayerLevel: number;
+  requiredReputation: number;
+}
+
+/** Kappa loyalty inputs (SPEC #12): LL thresholds precomputed by the caller from trader data. */
+export interface LoyaltyTargets {
+  targets: LoyaltyTraderTarget[];
+  fence: { trader: string; name: string; reputation: number; targetReputation: number };
+}
+
+export interface LoyaltyProgress {
+  perTrader: {
+    trader: string;
+    name: string;
+    reputation: number;
+    targetReputation: number;
+    requiredPlayerLevel: number;
+    met: boolean;
+    /** first planned raid after which the rep+level thresholds are both satisfied (null: not within horizon / already met) */
+    projectedRaid: number | null;
+  }[];
+  fence: { name: string; reputation: number; targetReputation: number; met: boolean; guidance: string };
+  allMet: boolean;
+}
 
 export interface TaskValueReceipt {
   total: number;
@@ -48,11 +82,13 @@ export interface TaskValueReceipt {
     completion: number;
     experience: number;
     progression: number;
+    /** rep progress toward unmet Kappa loyalty targets (0 when no loyalty goal / no gain) */
+    loyalty: number;
   };
   experience: number;
   downstreamGoalTasks: number;
   directUnlocks: { id: string; name: string }[];
-  requiredFor: ("goal-path" | "kappa" | "lightkeeper")[];
+  requiredFor: ("goal-path" | "kappa" | "lightkeeper" | "loyalty")[];
 }
 
 export interface PlannedRaid {
@@ -121,6 +157,8 @@ export interface Plan {
       raidIndex: number | null;
     }[];
   };
+  /** present when the caller supplied Kappa loyalty targets (SPEC #12) */
+  loyaltyProgress?: LoyaltyProgress;
 }
 
 const RAID_OVERHEAD = 1;
@@ -165,6 +203,8 @@ export function buildPlan(
     weights?: PlannerWeights;
     objectiveProgress?: ReadonlyMap<string, ObjectiveProgress>;
     effortCalibration?: EffortCalibration;
+    /** Kappa loyalty targets — activates rep simulation, loyalty scoring, and the loyaltyProgress receipt */
+    loyalty?: LoyaltyTargets;
   } = {},
 ): Plan {
   const horizon = opts.horizon ?? 10;
@@ -172,12 +212,31 @@ export function buildPlan(
   const criticality = computeCriticality(graph, goalSet);
   const objectiveProgress = opts.objectiveProgress ?? new Map();
   const effortCalibration = opts.effortCalibration;
+  const loyalty = opts.loyalty;
 
   const sim: SimState = {
     ...startSim,
     completed: new Set(startSim.completed),
     failed: new Set(startSim.failed),
+    traderRep: { ...startSim.traderRep },
   };
+
+  /** rep gain from completing `id` that counts toward still-unmet loyalty targets, capped at each deficit */
+  const loyaltyGain = (state: SimState, id: string): number => {
+    if (!loyalty) return 0;
+    let gain = 0;
+    for (const reward of graph.tasks[id]!.finishRewards?.traderStanding ?? []) {
+      const target = loyalty.targets.find((t) => t.trader === reward.trader);
+      if (!target) continue;
+      const deficit = target.requiredReputation - (state.traderRep[reward.trader] ?? 0);
+      if (deficit <= 0) continue;
+      gain += Math.min(Math.max(reward.standing, 0), deficit);
+    }
+    return gain;
+  };
+  const loyaltyLagging = (state: SimState): boolean =>
+    loyalty !== undefined &&
+    loyalty.targets.some((t) => (state.traderRep[t.trader] ?? 0) < t.requiredReputation);
 
   const raids: PlannedRaid[] = [];
   const freeTasksCompleted: { id: string; name: string }[] = [];
@@ -185,21 +244,27 @@ export function buildPlan(
   let credibleLevel = sim.level;
   const startingCredibleLevel = credibleLevel;
 
-  const taskValue = (id: string): number => {
+  const taskValue = (id: string, state: SimState): number => {
     const t = graph.tasks[id]!;
-    return weights.task + weights.xp * (xpOf(t) / 1000) + weights.criticality * (criticality.get(id) ?? 0);
+    return (
+      weights.task +
+      weights.xp * (xpOf(t) / 1000) +
+      weights.criticality * (criticality.get(id) ?? 0) +
+      weights.loyalty * REP_SCALE * loyaltyGain(state, id)
+    );
   };
 
-  const valueReceipt = (id: string, estimatedRaids: number): TaskValueReceipt => {
+  const valueReceipt = (id: string, estimatedRaids: number, state: SimState): TaskValueReceipt => {
     const task = graph.tasks[id]!;
     const experience = xpOf(task);
     const components = {
       completion: weights.task,
       experience: weights.xp * (experience / 1000),
       progression: weights.criticality * (criticality.get(id) ?? 0),
+      loyalty: weights.loyalty * REP_SCALE * loyaltyGain(state, id),
     };
-    const total = components.completion + components.experience + components.progression;
-    const requiredFor: TaskValueReceipt["requiredFor"] = ["goal-path"];
+    const total = components.completion + components.experience + components.progression + components.loyalty;
+    const requiredFor: TaskValueReceipt["requiredFor"] = goalSet.has(id) ? ["goal-path"] : ["loyalty"];
     if (task.kappaRequired) requiredFor.push("kappa");
     if (task.lightkeeperRequired) requiredFor.push("lightkeeper");
     const directUnlocks = (graph.unlocks.get(id) ?? [])
@@ -212,6 +277,7 @@ export function buildPlan(
         completion: Number(components.completion.toFixed(3)),
         experience: Number(components.experience.toFixed(3)),
         progression: Number(components.progression.toFixed(3)),
+        loyalty: Number(components.loyalty.toFixed(3)),
       },
       experience,
       downstreamGoalTasks: criticality.get(id) ?? 0,
@@ -231,6 +297,9 @@ export function buildPlan(
   const completeOn = (state: SimState, id: string): void => {
     state.completed.add(id);
     state.xp += xpOf(graph.tasks[id]!);
+    for (const reward of graph.tasks[id]!.finishRewards?.traderStanding ?? []) {
+      state.traderRep[reward.trader] = (state.traderRep[reward.trader] ?? 0) + reward.standing;
+    }
     for (const failed of graph.fails.get(id) ?? []) if (!state.completed.has(failed)) state.failed.add(failed);
     state.level = curve.levelForXp(state.xp);
   };
@@ -248,11 +317,22 @@ export function buildPlan(
     return r;
   };
 
+  /** goal-set tasks, plus rep-yielding tasks outside it while loyalty targets lag */
+  const candidatePool = (state: SimState): string[] => {
+    const pool = availableTasks(graph, state, goalSet);
+    if (loyaltyLagging(state)) {
+      for (const id of availableTasks(graph, state)) {
+        if (!goalSet.has(id) && loyaltyGain(state, id) > 0) pool.push(id);
+      }
+    }
+    return pool;
+  };
+
   const drainFreeTasks = (): void => {
     let changed = true;
     while (changed) {
       changed = false;
-      for (const id of availableTasks(graph, sim, goalSet)) {
+      for (const id of candidatePool(sim)) {
         if (!requiresRaid(graph.tasks[id]!)) {
           completeTask(id);
           // no-raid hand-ins complete with certainty — their XP is credible
@@ -273,7 +353,7 @@ export function buildPlan(
   }
 
   const candidatesFor = (state: SimState): Candidate[] => {
-    const availRaid = availableTasks(graph, state, goalSet).filter((id) => requiresRaid(graph.tasks[id]!));
+    const availRaid = candidatePool(state).filter((id) => requiresRaid(graph.tasks[id]!));
     const anyMap = availRaid.filter((id) => !graph.tasks[id]!.map);
     const pinnedByMap = new Map<string, string[]>();
     for (const id of availRaid) {
@@ -287,7 +367,7 @@ export function buildPlan(
       const eligible = [...pinned, ...compatible];
       const utility = (id: string): number => {
         const effort = analyzeTaskEffort(graph.tasks[id]!, objectiveProgress, effortCalibration, map);
-        return taskValue(id) / Math.max(1, effort.estimatedRaids);
+        return taskValue(id, state) / Math.max(1, effort.estimatedRaids);
       };
       const batch = eligible.sort((a, b) => utility(b) - utility(a)).slice(0, MAX_BATCH);
       candidates.push({
@@ -310,11 +390,24 @@ export function buildPlan(
     return candidates;
   };
 
+  /** first raid index after which each loyalty target's rep+level thresholds hold (0 = before any raid) */
+  const loyaltyProjection = new Map<string, number>();
+  const recordLoyalty = (raidIndex: number): void => {
+    if (!loyalty) return;
+    for (const target of loyalty.targets) {
+      if (loyaltyProjection.has(target.trader)) continue;
+      if ((sim.traderRep[target.trader] ?? 0) >= target.requiredReputation && credibleLevel >= target.requiredPlayerLevel) {
+        loyaltyProjection.set(target.trader, raidIndex);
+      }
+    }
+  };
+
   const projectCandidate = (candidate: Candidate): RouteValueReceipt => {
     const trial: SimState = {
       ...sim,
       completed: new Set(sim.completed),
       failed: new Set(sim.failed),
+      traderRep: { ...sim.traderRep },
     };
     const availableBefore = new Set(availableTasks(graph, trial, goalSet));
     for (const id of candidate.batch) completeOn(trial, id);
@@ -345,6 +438,7 @@ export function buildPlan(
     };
   };
 
+  recordLoyalty(0);
   for (let i = 0; i < horizon; i++) {
     drainFreeTasks();
     const ranked = candidatesFor(sim)
@@ -364,7 +458,7 @@ export function buildPlan(
         anyMap: !task.map,
         reasons: reasonsFor(id),
         ...effort,
-        value: valueReceipt(id, effort.estimatedRaids),
+        value: valueReceipt(id, effort.estimatedRaids, sim),
       };
     });
     const chosenEstimatedRaids = Math.max(1, ...tasksOut.map((task) => task.estimatedRaids));
@@ -396,6 +490,7 @@ export function buildPlan(
       if (task.intent === "complete") credibleXp += xpOf(graph.tasks[task.id]!);
     }
     credibleLevel = curve.levelForXp(credibleXp);
+    recordLoyalty(i + 1);
 
     raids.push({
       index: i + 1,
@@ -411,6 +506,38 @@ export function buildPlan(
   }
 
   drainFreeTasks();
+  recordLoyalty(raids.length);
+
+  const loyaltyProgress: LoyaltyProgress | undefined = loyalty
+    ? (() => {
+        const perTrader = loyalty.targets.map((target) => {
+          const reputation = Number((sim.traderRep[target.trader] ?? 0).toFixed(2));
+          const projected = loyaltyProjection.get(target.trader);
+          return {
+            trader: target.trader,
+            name: target.name,
+            reputation,
+            targetReputation: target.requiredReputation,
+            requiredPlayerLevel: target.requiredPlayerLevel,
+            met: projected !== undefined,
+            projectedRaid: projected === undefined || projected === 0 ? null : projected,
+          };
+        });
+        const fenceMet = loyalty.fence.reputation >= loyalty.fence.targetReputation;
+        return {
+          perTrader,
+          fence: {
+            name: loyalty.fence.name,
+            reputation: loyalty.fence.reputation,
+            targetReputation: loyalty.fence.targetReputation,
+            met: fenceMet,
+            guidance:
+              "Scav karma rises through scav-raid actions (car extracts, returning found items) — not plannable from PMC tasks.",
+          },
+          allMet: fenceMet && perTrader.every((t) => t.met),
+        };
+      })()
+    : undefined;
 
   const levelStalls = [...goalSet]
     .filter((id) => blockedOnlyByLevel(graph, sim, id))
@@ -458,5 +585,6 @@ export function buildPlan(
         .map((raid) => ({ raidIndex: raid.index, tasks: raid.routeValue.newlyAvailableTasks })),
       levelThresholds,
     },
+    ...(loyaltyProgress ? { loyaltyProgress } : {}),
   };
 }
