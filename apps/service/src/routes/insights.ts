@@ -154,7 +154,9 @@ export function registerInsightsRoutes(app: FastifyInstance, rt: ServiceRuntime)
   // M7.4 — net-worth trajectory + goal-ETA. `?goal=rubles:5e7 | level:40 | kappa | tasks:150`.
   app.get("/api/insights/networth", async (req) => {
     const raw = (req.query as Record<string, unknown>)["goal"];
-    const goal = parseGoal(typeof raw === "string" ? raw : null);
+    // kappa counts are versioned snapshot facts (M1.6) — derive, never hardcode
+    const kappaTarget = Object.values(rt.world().graph.tasks).filter((t) => t.kappaRequired).length;
+    const goal = parseGoal(typeof raw === "string" ? raw : null, kappaTarget);
     return netWorthGoal(rt.store.db, { goal });
   });
 

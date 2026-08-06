@@ -1,5 +1,5 @@
 # SPEC — Tarkov AI Companion
-### v1.12 · 2026-08-04 · the build contract
+### v1.13 · 2026-08-06 · the build contract
 
 > Governs spec-driven development. [VISION.md](VISION.md) says why; [NORTH-STAR.md](NORTH-STAR.md) says how we decide; this says **what, exactly**. Architecture deep-dive: [docs/DESIGN.md](docs/DESIGN.md). Evidence: [docs/research/](docs/research/) (all claims live-verified 2026-07-11).
 >
@@ -34,6 +34,15 @@
 > GameMode profile. A pre-fix contamination of `main-regular` was identified
 > and a backup-first repair script shipped. `latestSnapshot()` now fails hard
 > without an explicit `ACTIVE` pin.
+>
+> **v1.13 (2026-08-06):** the 1.1 Kappa/Collector rework is confirmed as
+> upstream data drift (research/14): live Collector is trader-LL4×7 + Fence
+> 3.0 + four quest slots (one OR-group), while tarkov.dev and TarkovTracker
+> still serve the legacy 257-flag path. The `?goal=kappa` ETA target now
+> derives from the active snapshot. The Kappa goal remodel is backlog #12 —
+> deliberately not an overlay, because the OR-group and trader-rep gates are
+> inexpressible in the upstream task schema. Ecosystem gates moved: seasonal
+> world-data framework merged upstream; TarkovTracker shipped seasonal mode.
 >
 > **v1.3 (2026-08-01):** the mission-intelligence loop is closed. Raid-start
 > plan snapshots and explicit Reviews now produce Plan Hit Rate, inspectable
@@ -331,10 +340,27 @@ Raid Workspace state; OBS and broad connector expansion remain parked.
     TarkovMonitor currently crashes on seasonal sessions (their #187); watch
     for its fix and update the local install. First safe slice when data
     lands: a capture-only seasonal raid ledger in a separate
-    `main-pvp-season` store — never reconciled with `main-regular`. Also
-    watch the Kappa/Collector rework: upstream `kappaRequired` flags (still
-    257) look stale against the announced LL4/Fence-3.0/level-40 rework; wiki
-    cross-validation (M1.4) should flag the reconciliation.
+    `main-pvp-season` store — never reconciled with `main-regular`.
+    *Watchlist movement (2026-08-06):* tarkov-data-manager #848 (seasonal
+    framework) **merged**; content still provisional until #852 lands.
+    **TarkovTracker shipped seasonal mode** (their #639 → PR #641); verify
+    their new per-mode seasonal token type before wiring any read.
+    TarkovMonitor #187 remains open.
+
+12. **Kappa goal remodel (1.1 Collector rework — research/14):** live Kappa =
+    LL4 with the seven quest traders + Fence rep 3.0 + {Chemical Pt4 | Big
+    Customer | Out of Curiosity} + A Shooter Born in Heaven + Tarkov Shooter
+    Pt4 + Sew it Good Pt2. Upstream data (both modes) still serves the legacy
+    257-flag path, and the OR-group + trader-rep gates cannot be expressed in
+    tarkov.dev's task schema — so this is planner goal-model work, not a data
+    overlay: (a) a `kappa` goal composed of the four quest-slot anchors
+    (OR-group resolved against the player's own branch state) plus a new
+    trader-progression subgoal (LL4×7 + Fence 3.0) simulated from trader rep
+    rewards along the plan; (b) keep the legacy 257-flag set only as a
+    descriptive "Kappa Path (retired)" display; (c) `?goal=kappa` ETA derives
+    from the snapshot (shipped, v1.13); (d) reconcile when upstream fixes
+    land (watch tarkov-data-manager #849/#852 and tarkov-data-overlay
+    `$meta.version > 1.55`).
 
 ### Later — separately gated domains
 
