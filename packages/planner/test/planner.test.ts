@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildTaskGraph, loadWorld, type LoadedWorld, type Task } from "@tac/data-core";
+import { buildTaskGraph, loadWorld, KAPPA_REWORK, type LoadedWorld, type Task } from "@tac/data-core";
 import { LevelCurve } from "../src/levels.js";
 import { PlayerState, toSim } from "../src/state.js";
 import { resolveGoalTasks } from "../src/goals.js";
@@ -35,11 +35,138 @@ describe("level curve", () => {
 });
 
 describe("goal resolution", () => {
-  it("kappa closure is a superset of the 257 flagged tasks", () => {
+  it("kappa resolves to the 1.1 rework anchors + closure, not the legacy 257-flag path", () => {
     const kappa = resolveGoalTasks(world.graph, [{ type: "kappa" }]);
+    // the three fixed anchors and exactly one Chemical-triad branch are targets
+    for (const id of KAPPA_REWORK.anchorTasks) expect(kappa.has(id)).toBe(true);
+    const triad = KAPPA_REWORK.anchorAlternatives[0]!;
+    expect(triad.filter((id) => kappa.has(id))).toHaveLength(1);
+    // dramatically narrower than the retired 257-task path, but includes prereq chains
     const flagged = Object.values(world.graph.tasks).filter((t) => t.kappaRequired).length;
     expect(flagged).toBe(257);
+    expect(kappa.size).toBeGreaterThan(KAPPA_REWORK.anchorTasks.length + 1);
+    expect(kappa.size).toBeLessThan(flagged / 2);
+  });
+
+  it("kappa OR-group follows the player's own branch choice", () => {
+    const bigCustomer = "597a171586f77405ba6887d3";
+    const chosen = resolveGoalTasks(world.graph, [{ type: "kappa" }], {
+      completed: new Set([bigCustomer]),
+      failed: new Set(),
+    });
+    expect(chosen.has(bigCustomer)).toBe(true);
+    expect(chosen.has("597a0f5686f774273b74f676")).toBe(false); // Chemical - Part 4 not dragged in
+  });
+
+  it("falls back to legacy kappaRequired flags when the graph predates the rework ids", () => {
+    const pruned = { ...world.graph.tasks };
+    delete pruned[KAPPA_REWORK.anchorTasks[0]!];
+    const legacyGraph = buildTaskGraph(pruned);
+    const kappa = resolveGoalTasks(legacyGraph, [{ type: "kappa" }]);
+    const flagged = Object.values(legacyGraph.tasks).filter((t) => t.kappaRequired).length;
     expect(kappa.size).toBeGreaterThanOrEqual(flagged);
+  });
+});
+
+describe("kappa loyalty simulation (SPEC #12)", () => {
+  const raidTask = (id: string, over: Record<string, unknown> = {}): Task =>
+    ({
+      id,
+      name: id,
+      trader: "54cb50c76803fa8b248b4571",
+      minPlayerLevel: 1,
+      experience: 1000,
+      taskRequirements: [],
+      traderRequirements: [],
+      objectives: [{ id: `${id}-obj`, type: "shoot" }],
+      ...over,
+    }) as unknown as Task;
+
+  it("accrues rep along the plan, pulls in lagging-trader tasks, and reports loyaltyProgress", () => {
+    const goalTask = raidTask("goal-task-000000000000000");
+    const repTask = raidTask("rep-task-0000000000000000", {
+      finishRewards: { traderStanding: [{ trader: "trader-p1", standing: 0.5 }] },
+    });
+    const graph = buildTaskGraph({ [goalTask.id]: goalTask, [repTask.id]: repTask });
+    const syntheticCurve = new LevelCurve([
+      { level: 1, exp: 0 },
+      { level: 2, exp: 1_000_000 },
+    ]);
+    const plan = buildPlan(
+      graph,
+      { level: 1, xp: 0, faction: "USEC", completed: new Set(), failed: new Set(), traderRep: {} },
+      new Set([goalTask.id]),
+      syntheticCurve,
+      {
+        horizon: 3,
+        loyalty: {
+          targets: [
+            {
+              trader: "trader-p1",
+              name: "Prapor",
+              levelGoal: 4,
+              requiredPlayerLevel: 1,
+              requiredReputation: 0.4,
+            },
+          ],
+          fence: { trader: "trader-fence", name: "Fence", reputation: 1.5, targetReputation: 3 },
+        },
+      },
+    );
+
+    // the rep task sits outside the goal set but gets planned while the target lags
+    const planned = plan.raids.flatMap((raid) => raid.tasks);
+    const rep = planned.find((task) => task.id === repTask.id);
+    expect(rep).toBeDefined();
+    expect(rep!.value.components.loyalty).toBeGreaterThan(0);
+    expect(rep!.value.requiredFor).toContain("loyalty");
+
+    const progress = plan.loyaltyProgress!;
+    expect(progress.perTrader).toHaveLength(1);
+    expect(progress.perTrader[0]).toMatchObject({ name: "Prapor", met: true });
+    expect(progress.perTrader[0]!.projectedRaid).not.toBeNull();
+    expect(progress.perTrader[0]!.reputation).toBeCloseTo(0.5, 2);
+    // Fence is a tracked constraint, never plannable — unmet here blocks allMet
+    expect(progress.fence).toMatchObject({ met: false, targetReputation: 3 });
+    expect(progress.fence.guidance).toMatch(/[Ss]cav/);
+    expect(progress.allMet).toBe(false);
+  });
+
+  it("stops pulling non-goal rep tasks once every loyalty target is met", () => {
+    const goalTask = raidTask("goal-task-000000000000000");
+    const repTask = raidTask("rep-task-0000000000000000", {
+      finishRewards: { traderStanding: [{ trader: "trader-p1", standing: 0.5 }] },
+    });
+    const graph = buildTaskGraph({ [goalTask.id]: goalTask, [repTask.id]: repTask });
+    const syntheticCurve = new LevelCurve([
+      { level: 1, exp: 0 },
+      { level: 2, exp: 1_000_000 },
+    ]);
+    const plan = buildPlan(
+      graph,
+      { level: 1, xp: 0, faction: "USEC", completed: new Set(), failed: new Set(), traderRep: { "trader-p1": 1 } },
+      new Set([goalTask.id]),
+      syntheticCurve,
+      {
+        horizon: 3,
+        loyalty: {
+          targets: [
+            {
+              trader: "trader-p1",
+              name: "Prapor",
+              levelGoal: 4,
+              requiredPlayerLevel: 1,
+              requiredReputation: 0.4,
+            },
+          ],
+          fence: { trader: "trader-fence", name: "Fence", reputation: 3, targetReputation: 3 },
+        },
+      },
+    );
+    const planned = plan.raids.flatMap((raid) => raid.tasks).map((task) => task.id);
+    expect(planned).not.toContain(repTask.id);
+    expect(plan.loyaltyProgress!.perTrader[0]).toMatchObject({ met: true, projectedRaid: null });
+    expect(plan.loyaltyProgress!.allMet).toBe(true);
   });
 });
 
@@ -124,7 +251,7 @@ describe("Raid Director", () => {
     ]);
     const plan = buildPlan(
       graph,
-      { level: 1, xp: 0, faction: "USEC", completed: new Set(), failed: new Set() },
+      { level: 1, xp: 0, faction: "USEC", completed: new Set(), failed: new Set(), traderRep: {} },
       new Set(tasks.map((entry) => entry.id)),
       syntheticCurve,
       { horizon: 1 },

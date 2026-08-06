@@ -151,8 +151,11 @@ export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime)
   app.get("/api/foresight", async () => {
     const world = rt.world();
     const goals = goalsOf(rt.store);
-    const goalSet = resolveGoalTasks(world.graph, goals);
     const state = rt.store.toPlayerState();
+    const goalSet = resolveGoalTasks(world.graph, goals, {
+      completed: new Set(state.completedTasks),
+      failed: new Set(state.failedTasks),
+    });
     const done = new Set([...state.completedTasks, ...state.failedTasks]);
     const pending = [...goalSet].filter((id) => !done.has(id));
 

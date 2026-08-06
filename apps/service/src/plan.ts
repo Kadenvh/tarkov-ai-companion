@@ -1,16 +1,18 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { LoadedWorld } from "@tac/data-core";
+import { KAPPA_REWORK, loadTraders, type LoadedWorld } from "@tac/data-core";
 import {
   buildPlan,
   resolveGoalTasks,
   taskExclusivityWarnings,
   toSim,
+  wantsKappa,
   LevelCurve,
   PlayerState,
   DEFAULT_WEIGHTS,
   type ExclusivityWarning,
   type Goal,
+  type LoyaltyTargets,
   type Plan,
   type PlannerWeights,
 } from "@tac/planner";
@@ -42,6 +44,8 @@ export const WeightsSchema = z.object({
   task: z.number(),
   xp: z.number(),
   criticality: z.number(),
+  // added in SPEC #12; default keeps weights stored before the rework valid
+  loyalty: z.number().default(DEFAULT_WEIGHTS.loyalty),
 });
 
 export interface RaidForesight {
@@ -72,6 +76,38 @@ export function effortCalibrationEnabled(store: ProfileStore): boolean {
   return store.getMeta("effortCalibrationEnabled") === "true";
 }
 
+/**
+ * Kappa loyalty targets (SPEC #12): LL4 thresholds for the rework's seven
+ * traders, read from the active snapshot's trader roster, plus the player's
+ * current Fence rep. Traders missing an LL4 tier (data drift) are skipped —
+ * the plan then simply reports fewer targets rather than inventing thresholds.
+ */
+export function kappaLoyaltyTargets(world: LoadedWorld, state: PlayerState): LoyaltyTargets {
+  const traders = loadTraders(world.mode, world.ref);
+  const targets = KAPPA_REWORK.loyaltyTargets.traders.flatMap((entry) => {
+    const tier = traders[entry.id]?.levels.find((l) => l.level === KAPPA_REWORK.loyaltyTargets.level);
+    if (!tier) return [];
+    return [
+      {
+        trader: entry.id,
+        name: traders[entry.id]?.name ?? entry.name,
+        levelGoal: KAPPA_REWORK.loyaltyTargets.level,
+        requiredPlayerLevel: tier.requiredPlayerLevel,
+        requiredReputation: tier.requiredReputation,
+      },
+    ];
+  });
+  return {
+    targets,
+    fence: {
+      trader: KAPPA_REWORK.fence.id,
+      name: KAPPA_REWORK.fence.name,
+      reputation: state.traderRep[KAPPA_REWORK.fence.id] ?? 0,
+      targetReputation: KAPPA_REWORK.fence.reputation,
+    },
+  };
+}
+
 export function goalsOf(store: ProfileStore): Goal[] {
   const stored = store.getGoals<unknown>();
   const parsed = z.array(GoalSchema).safeParse(stored);
@@ -88,9 +124,13 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
   const goals = goalsOf(store);
   const weights = weightsOf(store);
   const state = PlayerState.parse(store.toPlayerState());
-  const goalSet = resolveGoalTasks(world.graph, goals);
+  const goalSet = resolveGoalTasks(world.graph, goals, {
+    completed: new Set(state.completedTasks),
+    failed: new Set(state.failedTasks),
+  });
   const curve = new LevelCurve(world.playerLevels);
   const sim = toSim(state, (l) => curve.xpForLevel(l));
+  const loyalty = wantsKappa(goals) ? kappaLoyaltyTargets(world, state) : undefined;
   const objectiveProgress = new Map(
     store
       .getObjectives()
@@ -104,6 +144,7 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
   const plan = buildPlan(world.graph, sim, goalSet, curve, {
     horizon,
     weights,
+    ...(loyalty ? { loyalty } : {}),
     objectiveProgress,
     effortCalibration: {
       enabled: calibrationEnabled,

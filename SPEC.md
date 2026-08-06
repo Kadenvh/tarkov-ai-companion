@@ -347,20 +347,22 @@ Raid Workspace state; OBS and broad connector expansion remain parked.
     their new per-mode seasonal token type before wiring any read.
     TarkovMonitor #187 remains open.
 
-12. **Kappa goal remodel (1.1 Collector rework — research/14):** live Kappa =
-    LL4 with the seven quest traders + Fence rep 3.0 + {Chemical Pt4 | Big
-    Customer | Out of Curiosity} + A Shooter Born in Heaven + Tarkov Shooter
-    Pt4 + Sew it Good Pt2. Upstream data (both modes) still serves the legacy
-    257-flag path, and the OR-group + trader-rep gates cannot be expressed in
-    tarkov.dev's task schema — so this is planner goal-model work, not a data
-    overlay: (a) a `kappa` goal composed of the four quest-slot anchors
-    (OR-group resolved against the player's own branch state) plus a new
-    trader-progression subgoal (LL4×7 + Fence 3.0) simulated from trader rep
-    rewards along the plan; (b) keep the legacy 257-flag set only as a
-    descriptive "Kappa Path (retired)" display; (c) `?goal=kappa` ETA derives
-    from the snapshot (shipped, v1.13); (d) reconcile when upstream fixes
-    land (watch tarkov-data-manager #849/#852 and tarkov-data-overlay
-    `$meta.version > 1.55`).
+12. **Kappa goal remodel (1.1 Collector rework — research/14):** ✅ shipped
+    2026-08-06. The `kappa` goal resolves to the four quest-slot anchors
+    (OR-group follows the player's own branch; non-chosen branches pruned
+    from completion goals while their prereq chains stay) + prerequisite
+    closure, with legacy-flag fallback on pre-rework graphs. Trader
+    progression is simulated: tasks carry `finishRewards.traderStanding`,
+    `SimState.traderRep` accrues along the plan, rep-yielding tasks outside
+    the goal set are pulled in (weighted, receipted `components.loyalty` /
+    `requiredFor: "loyalty"`) while LL4×7 targets lag, and
+    `Plan.loyaltyProgress` reports per-trader rep/thresholds/projected raid
+    plus Fence karma as a tracked non-plannable constraint. The wiki-sourced
+    spec lives in `data-core/src/kappa.ts` behind a snapshot drift-tripwire
+    test. Remaining: (a) Collector itself re-enters the goal set as apex
+    target once upstream fixes its stale 70-prereq structure (watch
+    tarkov-data-manager #849/#852 and tarkov-data-overlay `$meta.version >
+    1.55`); (b) the retired "Kappa Path" 257-flag display copy in Goals.
 
 ### Later — separately gated domains
 

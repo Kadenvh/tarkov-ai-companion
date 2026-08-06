@@ -74,6 +74,8 @@ export interface PlannerWeights {
   task: number;
   xp: number;
   criticality: number;
+  /** weight on trader-rep gains toward unmet Kappa loyalty targets (SPEC #12) */
+  loyalty?: number;
 }
 
 export interface GoalsResponse {
@@ -89,11 +91,11 @@ export interface PlannedRaidTask {
   value?: {
     total: number;
     effortAdjusted: number;
-    components: { completion: number; experience: number; progression: number };
+    components: { completion: number; experience: number; progression: number; loyalty?: number };
     experience: number;
     downstreamGoalTasks: number;
     directUnlocks: { id: string; name: string }[];
-    requiredFor: ("goal-path" | "kappa" | "lightkeeper")[];
+    requiredFor: ("goal-path" | "kappa" | "lightkeeper" | "loyalty")[];
   };
   intent?: "complete" | "progress";
   estimatedRaids?: number;
@@ -159,6 +161,21 @@ export interface RouteSummary {
   }[];
 }
 
+/** Kappa loyalty receipt (SPEC #12) — present when a kappa goal is active. */
+export interface LoyaltyProgress {
+  perTrader: {
+    trader: string;
+    name: string;
+    reputation: number;
+    targetReputation: number;
+    requiredPlayerLevel: number;
+    met: boolean;
+    projectedRaid: number | null;
+  }[];
+  fence: { name: string; reputation: number; targetReputation: number; met: boolean; guidance: string };
+  allMet: boolean;
+}
+
 /**
  * planner ExclusivityWarning / story-decision / xp-gate-stall finding. Tolerant:
  * different `kind`s populate different optional fields; the view renders from
@@ -203,6 +220,7 @@ export interface Plan {
   levelStalls: { taskId: string; name: string; requiredLevel: number }[];
   reachedLevel: number;
   route?: RouteSummary;
+  loyaltyProgress?: LoyaltyProgress;
 }
 
 export interface PlanResponse extends Plan {
