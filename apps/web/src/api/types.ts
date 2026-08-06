@@ -15,16 +15,19 @@ export interface HealthResponse {
   version: string;
   snapshotVersion: string;
   profileKey: string;
+  /** the active profile's session plane; `pvp-season` is capture-only (SPEC #11) */
   gameMode: string;
+  /** "parked" on capture-only planes — planning routes 409 until a validated seasonal snapshot exists */
+  planning?: "active" | "parked";
   gameVersion?: string | null;
   patchDetected?: boolean;
   progression?: ProgressionStatus;
 }
 
+/** GET /api/profiles + POST /api/profiles/select { profileKey } */
 export interface ProfilesResponse {
-  profiles?: { profileKey: string; gameMode?: string }[] | string[];
-  active?: string;
-  profileKey?: string;
+  profiles: { key: string; label: string; gameMode: string }[];
+  activeProfile: string;
 }
 
 /** Tolerant /api/state dump — normalized via readPlayerState(). */

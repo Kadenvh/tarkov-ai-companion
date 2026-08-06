@@ -33,8 +33,8 @@ export interface BackfillOptions {
   /** only replay sessions selected into this profile id; default = the profile
    * seen in the most recent session (or the store's persisted profileId) */
   profileId?: string;
-  /** only replay sessions of this mode; default = the store's gameMode */
-  gameMode?: GameMode;
+  /** only replay windows of this session plane; default = the store's own plane */
+  gameMode?: SessionMode;
 }
 
 export interface BackfillBreakpoint {
@@ -119,7 +119,7 @@ export function backfillHistory(store: ProfileStore, opts: BackfillOptions): Bac
   const scans = listSessionFolders(opts.logsDir).map(scanSession);
   result.sessionsScanned = scans.length;
 
-  const targetMode = opts.gameMode ?? store.gameMode;
+  const targetMode = opts.gameMode ?? store.sessionPlane;
   const targetProfile =
     opts.profileId ??
     store.profileId ??

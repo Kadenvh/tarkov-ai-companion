@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostname, networkInterfaces } from "node:os";
 import { z } from "zod";
-import { GameMode } from "@tac/shared";
+import { SessionMode } from "@tac/shared";
 import { dataLocalDir } from "@tac/data-core";
 
 /**
@@ -18,10 +18,11 @@ import { dataLocalDir } from "@tac/data-core";
  */
 
 export const ProfileEntry = z.object({
-  /** `<accountLabel>-<gameMode>` (CONTRACTS §2), e.g. `main-regular` */
+  /** `<accountLabel>-<plane>` (CONTRACTS §2), e.g. `main-regular`, `main-pvp-season` */
   key: z.string().regex(/^[\w.-]+$/),
   label: z.string(),
-  gameMode: GameMode,
+  /** session plane: `regular`/`pve` plan; `pvp-season` is capture-only (SPEC #11) */
+  gameMode: SessionMode,
 });
 export type ProfileEntry = z.infer<typeof ProfileEntry>;
 

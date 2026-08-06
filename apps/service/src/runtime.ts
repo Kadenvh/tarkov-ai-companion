@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { GameMode } from "@tac/shared";
+import { isGameMode, type GameMode, type SessionMode } from "@tac/shared";
 import {
   loadWorld,
   loadMarket,
@@ -316,6 +316,9 @@ export class ServiceRuntime {
   restartTrackerSync(): void {
     this.trackerScheduler?.stop();
     this.trackerScheduler = null;
+    // TarkovTracker tokens are per-mode (PVP_/PVE_); a capture-only seasonal
+    // profile has no matching token type wired yet — never sync into it.
+    if (this.planningParked) return;
     if (!this.config.tarkovTrackerToken || this.trackerSyncIntervalMs <= 0) return;
     this.trackerScheduler = new TrackerSyncScheduler({
       intervalMs: this.trackerSyncIntervalMs,
@@ -492,8 +495,21 @@ export class ServiceRuntime {
     );
   }
 
-  get gameMode(): GameMode {
+  /** The active profile's session plane (may be a capture-only plane). */
+  get plane(): SessionMode {
     return this.activeProfile().gameMode;
+  }
+
+  /** Capture-only planes have no world-data snapshot — planning routes are parked (SPEC #11). */
+  get planningParked(): boolean {
+    return !isGameMode(this.plane);
+  }
+
+  get gameMode(): GameMode {
+    const plane = this.plane;
+    // capture-only planes fall back to regular ONLY for world/market lookups
+    // that never run while planning is parked
+    return isGameMode(plane) ? plane : "regular";
   }
 
   /** World for the active profile's mode (lazy per mode, cached). */
@@ -687,7 +703,8 @@ export class ServiceRuntime {
     this.hub.bindStore(this.store);
     this.metrics.attachStore(this.store); // flushes to the previous store first
     previous.close();
-    this.planner.retarget(this.world(entry.gameMode), this.store);
+    // capture-only planes coerce to the regular world here; planning routes are parked for them
+    this.planner.retarget(this.world(), this.store);
     this.bindLedgerCapture();
     this.bindPatchSentinel();
     // Reseed the M10 quota ledger from the new profile's persisted budget, then

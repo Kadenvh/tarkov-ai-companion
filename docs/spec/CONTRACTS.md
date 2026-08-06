@@ -39,9 +39,18 @@ Ingestion is windowed by `Session mode:` transitions; quest/flea/raid events in
 a `pvp-season`/`unknown` window are **quarantined**: counted (`PumpSummary.
 quarantined`, `BackfillResult.eventsQuarantined`), surfaced via the
 `session.quarantined` event, and never written into a GameMode profile store.
-A quarantined window also never sets the store's `profileId`. Seasonal
-ingestion becomes a real plane only via the staged seasonal source contract
-(SPEC backlog #11), never by aliasing.
+A quarantined window also never sets the store's `profileId`.
+
+Profiles are plane-scoped (SPEC #11 first slice): each profile ingests ONLY
+its own plane's windows (`ProfileStore.sessionPlane`, from the key suffix —
+`main-regular`, `main-pve`, `main-pvp-season`) and quarantines everything
+else, in both directions. `pvp-season` is a **capture-only** plane: raids,
+quests, and pulses are journaled from logs into its own store, but planning
+routes (`/api/plan`, `/api/quartermaster`, `/api/foresight`, `/api/mission`)
+return `409 { error: "planning parked" }`, TarkovTracker sync never runs
+against it, and `/api/health` reports `planning: "parked"`. Planning for the
+seasonal plane arrives only via a staged, validated seasonal snapshot —
+never by aliasing.
 
 ## 2. Cross-cutting decisions (recorded deviations)
 
