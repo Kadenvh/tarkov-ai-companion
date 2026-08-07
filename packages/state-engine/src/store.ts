@@ -184,6 +184,20 @@ export interface TarkovTrackerApplyCounts {
   faction: boolean;
 }
 
+/**
+ * Thrown when a progression import targets a profile whose session plane has
+ * no upstream progression source (a capture-only plane such as KORD seasonal).
+ */
+export class UnsupportedPlaneImportError extends Error {
+  constructor(
+    readonly profileKey: string,
+    readonly plane: SessionMode,
+  ) {
+    super(`profile ${profileKey} is on the capture-only '${plane}' plane — progression import is not supported`);
+    this.name = "UnsupportedPlaneImportError";
+  }
+}
+
 /** Result of {@link ProfileStore.importTarkovTracker} — the parsed payload + a change summary. */
 export interface TarkovTrackerImportResult {
   progress: TarkovTrackerProgress;
@@ -681,6 +695,14 @@ export class ProfileStore {
    * display name) are kept in meta so `exportTarkovTracker()` round-trips.
    */
   importTarkovTracker(progressJson: unknown): TarkovTrackerImportResult {
+    // Hard invariant (CONTRACTS §1.1): TarkovTracker projects `regular`/`pve`
+    // progression only. A capture-only plane (KORD seasonal) has no upstream
+    // progression source, so importing here would write ANOTHER character's
+    // progression onto this profile — the exact merge the seasonal decision
+    // forbids. Refuse at the data layer so no caller can bypass it.
+    if (!isGameMode(this.sessionPlane)) {
+      throw new UnsupportedPlaneImportError(this.profileKey, this.sessionPlane);
+    }
     const wrapped = progressJson as { data?: unknown } | null;
     const body = wrapped && typeof wrapped === "object" && "data" in wrapped ? wrapped.data : progressJson;
     const progress = TarkovTrackerProgress.parse(body);

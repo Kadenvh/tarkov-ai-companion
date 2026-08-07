@@ -195,6 +195,12 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
 
     const result = await rt.syncTarkovTracker();
     if (!result.ok) {
+      if (result.reason === "planning-parked" || result.reason === "token-plane-mismatch") {
+        return reply.status(409).send({
+          error: "progression import unavailable for this profile",
+          reason: result.error ?? "capture-only profile — TarkovTracker projects regular/PvE progression only",
+        });
+      }
       if (result.reason === "unauthorized") {
         return reply.status(401).send({ error: "TarkovTracker rejected the token (401)" });
       }
@@ -222,6 +228,14 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
     }
     const result = await rt.syncTarkovTracker();
     if (!result.ok) {
+      if (result.reason === "planning-parked" || result.reason === "token-plane-mismatch") {
+        // Not a failure: TarkovTracker has no progression for this plane, so
+        // importing would merge another character's progress into it.
+        return reply.status(409).send({
+          error: "progression sync unavailable for this profile",
+          reason: result.error ?? "capture-only profile — TarkovTracker projects regular/PvE progression only",
+        });
+      }
       if (result.reason === "unauthorized") {
         return reply.status(401).send({ error: "TarkovTracker rejected the token (401)" });
       }

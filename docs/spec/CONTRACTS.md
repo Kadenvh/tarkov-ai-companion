@@ -47,8 +47,19 @@ its own plane's windows (`ProfileStore.sessionPlane`, from the key suffix —
 else, in both directions. `pvp-season` is a **capture-only** plane: raids,
 quests, and pulses are journaled from logs into its own store, but planning
 routes (`/api/plan`, `/api/quartermaster`, `/api/foresight`, `/api/mission`)
-return `409 { error: "planning parked" }`, TarkovTracker sync never runs
-against it, and `/api/health` reports `planning: "parked"`. Planning for the
+return `409 { error: "planning parked" }` and `/api/health` reports
+`planning: "parked"`.
+
+**Progression import is plane-scoped, enforced at every entry point.**
+TarkovTracker projects `regular`/`pve` progression only, and its API tokens are
+per-mode (`PVP_` / `PVE_`). Importing a projection onto the wrong plane writes
+another character's progression onto that profile, so it is refused by:
+`ProfileStore.importTarkovTracker` (throws `UnsupportedPlaneImportError` on a
+capture-only plane — the backstop no caller can bypass), `syncTarkovTracker`
+(the single sync path: `reason: "planning-parked" | "token-plane-mismatch"`),
+both `/api/state/{sync,import}/tarkovtracker` routes (409), and the scheduled
+read feed (never started on a capture-only plane). Gating only the scheduler is
+insufficient — the UI Sync button calls the on-demand route directly. Planning for the
 seasonal plane arrives only via a staged, validated seasonal snapshot —
 never by aliasing.
 
