@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { openProfile } from "../src/store.js";
+import { openProfile, UnsupportedPlaneImportError } from "../src/store.js";
 import { listRaids, setRaidOutcome } from "../src/journal.js";
 
 const progressFixture = () =>
@@ -129,6 +129,17 @@ describe("raid journal (M2.8)", () => {
 });
 
 describe("TarkovTracker import (M2.1 acceptance: lossless round-trip)", () => {
+  it("refuses to import onto a capture-only plane, writing nothing", () => {
+    // Data-layer backstop for the 2026-08-06 incident: TarkovTracker projects
+    // regular/PvE progression only, so importing it onto the KORD seasonal
+    // plane would merge another character's progress into that profile.
+    const seasonal = mem("guard-pvp-season");
+    expect(() => seasonal.importTarkovTracker(progressFixture())).toThrow(UnsupportedPlaneImportError);
+    expect(seasonal.toPlayerState().completedTasks).toHaveLength(0);
+    expect(seasonal.level).toBe(1);
+    expect(seasonal.getMeta("lastProgressReconciliation")).toBeNull();
+  });
+
   it("imports a real-shaped GET /progress payload", () => {
     const store = mem();
     store.importTarkovTracker(progressFixture());

@@ -107,16 +107,20 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
 ];
 
 function SyncLogsButton(): ReactNode {
-  const { api, pushToast, refreshAll } = useApp();
+  const { api, health, pushToast, refreshAll } = useApp();
   const [syncing, setSyncing] = useState(false);
 
   const sync = async (): Promise<void> => {
     setSyncing(true);
     try {
       const res = await api.post<SyncResponse>("/api/sync");
-      const tracker = await api
-        .post<TarkovTrackerSyncResponse>("/api/state/sync/tarkovtracker")
-        .catch(() => null);
+      // A capture-only profile has no upstream progression: pulling logs is
+      // right, importing TarkovTracker progress is not (it belongs to another
+      // character). The service refuses it too — this just avoids the round trip.
+      const tracker =
+        health?.planning === "parked"
+          ? null
+          : await api.post<TarkovTrackerSyncResponse>("/api/state/sync/tarkovtracker").catch(() => null);
       window.dispatchEvent(new Event("tac:reconciled"));
       const bits = [
         `${res.parsedEvents} event${res.parsedEvents === 1 ? "" : "s"}`,

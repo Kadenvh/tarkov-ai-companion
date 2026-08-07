@@ -65,6 +65,22 @@ export const DEFAULT_TRACKER_SYNC_MINUTES = 10;
 export const TRACKER_SYNC_QUOTA_FLOOR = 50;
 
 /** Outcome of a best-effort TarkovTracker read sync — never a thrown error. */
+/**
+ * TarkovTracker API tokens are minted per game mode and carry a `PVP_` / `PVE_`
+ * prefix (their PR #608 enforces prefix↔mode agreement server-side). Returns a
+ * human-readable reason when a token cannot legitimately populate `plane`, or
+ * null when the pairing is fine. Unprefixed legacy tokens are not rejected —
+ * they predate the scheme and the API itself will 401 them.
+ */
+export function tokenPlaneMismatch(token: string, plane: SessionMode): string | null {
+  const expected: Partial<Record<SessionMode, string>> = { regular: "PVP_", pve: "PVE_" };
+  const want = expected[plane];
+  if (!want) return `no TarkovTracker token type exists for the '${plane}' plane`;
+  const other = Object.entries(expected).find(([p, prefix]) => p !== plane && token.startsWith(prefix));
+  if (other) return `token is a ${other[1]}token but the active profile is on the '${plane}' plane`;
+  return null;
+}
+
 export interface TarkovTrackerSyncResult {
   ok: boolean;
   applied?: TarkovTrackerApplyCounts;
@@ -72,7 +88,15 @@ export interface TarkovTrackerSyncResult {
   progress?: TarkovTrackerProgress;
   fromCache?: boolean;
   quota?: QuotaState;
-  reason?: "no-token" | "no-source" | "quota-low" | "quota-exhausted" | "unauthorized" | "unreachable";
+  reason?:
+    | "no-token"
+    | "no-source"
+    | "quota-low"
+    | "quota-exhausted"
+    | "unauthorized"
+    | "unreachable"
+    | "planning-parked"
+    | "token-plane-mismatch";
   error?: string;
   reconciliation?: ProgressReconciliation;
 }
@@ -347,6 +371,15 @@ export class ServiceRuntime {
   async syncTarkovTracker(opts: { quotaFloor?: number } = {}): Promise<TarkovTrackerSyncResult> {
     this.lastProgressAttemptAt = new Date().toISOString();
     if (!this.config.tarkovTrackerToken) return { ok: false, reason: "no-token" };
+    // Capture-only planes have no upstream progression source: importing here
+    // would write the account's regular/PvE progression onto a different
+    // character. Gate the SINGLE sync path, not just the scheduler.
+    if (this.planningParked) return { ok: false, reason: "planning-parked" };
+    // TarkovTracker tokens are per-mode (`PVP_` / `PVE_`). One token must never
+    // be applied to a profile on the other plane — that is the same merge bug
+    // in a different direction.
+    const mismatch = tokenPlaneMismatch(this.config.tarkovTrackerToken, this.plane);
+    if (mismatch) return { ok: false, reason: "token-plane-mismatch", error: mismatch };
     const source = this.sources.get("tarkovtracker");
     if (!source) return { ok: false, reason: "no-source" };
 

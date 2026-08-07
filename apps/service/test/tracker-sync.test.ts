@@ -50,6 +50,72 @@ const withToken = (): ServiceConfig => ({
   tarkovTrackerToken: "PVP_tkn",
 });
 
+/** Config with a capture-only seasonal profile alongside the regular one. */
+const withSeasonal = (active = "main-pvp-season"): ServiceConfig => ({
+  profiles: [
+    { key: "main-regular", label: "Main (PvP)", gameMode: "regular" },
+    { key: "main-pvp-season", label: "Seasonal (KORD)", gameMode: "pvp-season" },
+    { key: "main-pve", label: "Main (PvE)", gameMode: "pve" },
+  ],
+  activeProfile: active,
+  tarkovTrackerToken: "PVP_tkn",
+});
+
+/**
+ * Regression guard (2026-08-06 incident): the UI Sync button calls this route
+ * directly, so gating only the scheduler let a PvP progression import land on
+ * the capture-only seasonal profile — merging another character's progress into
+ * it. Every progression-import entry point must refuse.
+ */
+describe("progression import is refused on planes with no upstream source", () => {
+  afterEach(closeApps);
+
+  it("409s the on-demand sync on a capture-only seasonal profile and writes nothing", async () => {
+    const sources = buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() });
+    const app = await testApp({ config: withSeasonal(), sources, trackerSyncIntervalMs: 0 });
+
+    const res = await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toMatch(/unavailable/i);
+
+    // the store must be untouched — no task rows, no reconciliation receipt
+    const state = (await app.inject({ method: "GET", url: "/api/state" })).json();
+    expect(state.completedTasks ?? []).toHaveLength(0);
+    const health = (await app.inject({ method: "GET", url: "/api/health" })).json();
+    expect(health.planning).toBe("parked");
+    expect(health.progression.schedulerRunning).toBe(false);
+  });
+
+  it("409s the token-import route too, and refuses a PVP_ token on the PvE plane", async () => {
+    const sources = buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() });
+    const seasonal = await testApp({ config: withSeasonal(), sources, trackerSyncIntervalMs: 0 });
+    const imported = await seasonal.inject({
+      method: "POST",
+      url: "/api/state/import/tarkovtracker",
+      payload: { token: "PVP_tkn" },
+    });
+    expect(imported.statusCode).toBe(409);
+
+    // same class of bug across supported planes: a PvP token must not populate PvE
+    const pve = await testApp({
+      config: withSeasonal("main-pve"),
+      sources: buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() }),
+      trackerSyncIntervalMs: 0,
+    });
+    const crossed = await pve.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+    expect(crossed.statusCode).toBe(409);
+    expect(crossed.json().reason).toMatch(/PVP_/);
+  });
+
+  it("still syncs normally on the regular profile", async () => {
+    const sources = buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() });
+    const app = await testApp({ config: withSeasonal("main-regular"), sources, trackerSyncIntervalMs: 0 });
+    const res = await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().applied).toMatchObject({ tasks: 2 });
+  });
+});
+
 describe("POST /api/state/sync/tarkovtracker (on-demand read feed)", () => {
   afterEach(closeApps);
 
