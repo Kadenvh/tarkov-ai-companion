@@ -47,6 +47,8 @@ import { TrackerSyncScheduler } from "./tracker-sync.js";
 import {
   createReconciliation,
   findProgressDifferences,
+  findRegressions,
+  EMPTY_APPLY_COUNTS,
   type ProgressReconciliation,
 } from "./progression-source.js";
 import { TelemetryScheduler, TelemetrySampler } from "./telemetry.js";
@@ -96,7 +98,8 @@ export interface TarkovTrackerSyncResult {
     | "unauthorized"
     | "unreachable"
     | "planning-parked"
-    | "token-plane-mismatch";
+    | "token-plane-mismatch"
+    | "regression-quarantined";
   error?: string;
   reconciliation?: ProgressReconciliation;
 }
@@ -246,6 +249,8 @@ export class ServiceRuntime {
   private lastProgressAttemptAt: string | null = null;
   private lastProgressError: string | null = null;
   private lastReconciliation: ProgressReconciliation | null = null;
+  /** a quarantined backward-moving read awaiting explicit apply/reject */
+  private pendingRegression: ProgressReconciliation | null = null;
 
   constructor(opts: RuntimeOptions) {
     this.dataDir = opts.dataDir;
@@ -368,7 +373,13 @@ export class ServiceRuntime {
    * `quotaFloor` (scheduler) refuses proactively when the shared budget is low;
    * omit it (on-demand route) to read unless the budget is a hard 0.
    */
-  async syncTarkovTracker(opts: { quotaFloor?: number } = {}): Promise<TarkovTrackerSyncResult> {
+  async syncTarkovTracker(
+    opts: {
+      quotaFloor?: number;
+      /** apply even if the read moves progression backward (explicit user confirmation) */
+      acceptRegressions?: boolean;
+    } = {},
+  ): Promise<TarkovTrackerSyncResult> {
     this.lastProgressAttemptAt = new Date().toISOString();
     if (!this.config.tarkovTrackerToken) return { ok: false, reason: "no-token" };
     // Capture-only planes have no upstream progression source: importing here
@@ -395,9 +406,53 @@ export class ServiceRuntime {
     try {
       const reading = await source.fetch<TarkovTrackerProgress>(TARKOVTRACKER_PROGRESS_REQUEST);
       const differences = findProgressDifferences(this.store, reading.data);
+
+      // Progression is monotonic in normal play, so an upstream read that
+      // UNDOES local progress is either a deliberate manual correction in
+      // TarkovTracker or upstream corruption (see findRegressions). Either way
+      // it is not something to mirror silently: quarantine it, keep the receipt
+      // so it can be inspected, and require an explicit apply.
+      const regressions = findRegressions(differences);
+      if (regressions.length > 0 && !opts.acceptRegressions) {
+        const quarantined = createReconciliation(EMPTY_APPLY_COUNTS, differences, reading.fromCache);
+        this.pendingRegression = quarantined;
+        this.store.setMeta(
+          "pendingProgressRegression",
+          JSON.stringify(quarantined),
+          "tarkovtracker.regression-quarantined",
+        );
+        this.lastProgressError = null;
+        this.hub.broadcast("notice", {
+          title: "Progression regression quarantined",
+          body: `TarkovTracker reports ${regressions.length} item${regressions.length === 1 ? "" : "s"} as less complete than local state. Nothing was applied — review it in System.`,
+          level: "warn",
+        });
+        return {
+          ok: false,
+          reason: "regression-quarantined",
+          reconciliation: quarantined,
+          ...(source.quota?.() !== undefined ? { quota: source.quota!() } : {}),
+        };
+      }
+
+      // Restorable "before" state: contaminated completions are
+      // indistinguishable from real ones after the fact, so every apply that
+      // changes something keeps a snapshot plus the receipt that justified it.
+      if (differences.length > 0) {
+        this.store.snapshotProgress(
+          opts.acceptRegressions ? "tarkovtracker.apply-accepted-regression" : "tarkovtracker.apply",
+          { differences: differences.length, regressions: regressions.length },
+        );
+        this.store.pruneProgressSnapshots();
+      }
+
       const result = this.store.importTarkovTracker(reading.data);
       const reconciliation = createReconciliation(result.applied, differences, reading.fromCache);
       this.lastReconciliation = reconciliation;
+      this.pendingRegression = null;
+      if (this.store.getMeta("pendingProgressRegression") !== null) {
+        this.store.setMeta("pendingProgressRegression", null, "tarkovtracker.regression-cleared");
+      }
       // A no-op sync mutates nothing and emits no state.changed (store contract):
       // persist the receipt only when its substance (not observedAt) changed.
       const substance = JSON.stringify({ ...reconciliation, observedAt: null });
@@ -484,7 +539,20 @@ export class ServiceRuntime {
     lastAttemptAt: string | null;
     lastError: string | null;
     reconciliation: ProgressReconciliation | null;
+    /** a backward-moving read held back pending explicit apply/reject */
+    pendingRegression: ProgressReconciliation | null;
+    snapshots: { id: number; ts: string; reason: string }[];
   } {
+    if (this.pendingRegression === null) {
+      const held = this.store.getMeta("pendingProgressRegression");
+      if (held !== null) {
+        try {
+          this.pendingRegression = JSON.parse(held) as ProgressReconciliation;
+        } catch {
+          // Ignore a malformed hold rather than blocking status.
+        }
+      }
+    }
     if (this.lastReconciliation === null) {
       const persisted = this.store.getMeta("lastProgressReconciliation");
       if (persisted !== null) {
@@ -502,7 +570,19 @@ export class ServiceRuntime {
       lastAttemptAt: this.lastProgressAttemptAt,
       lastError: this.lastProgressError,
       reconciliation: this.lastReconciliation,
+      pendingRegression: this.pendingRegression,
+      snapshots: this.store.listProgressSnapshots(5),
     };
+  }
+
+  /** Discard a quarantined backward-moving read without applying it. */
+  rejectPendingRegression(): boolean {
+    const had = this.pendingRegression !== null || this.store.getMeta("pendingProgressRegression") !== null;
+    this.pendingRegression = null;
+    if (this.store.getMeta("pendingProgressRegression") !== null) {
+      this.store.setMeta("pendingProgressRegression", null, "tarkovtracker.regression-rejected");
+    }
+    return had;
   }
 
   /** Fold a source's current budget into `source_quota` (best-effort; never throws). */

@@ -50,6 +50,24 @@ routes (`/api/plan`, `/api/quartermaster`, `/api/foresight`, `/api/mission`)
 return `409 { error: "planning parked" }` and `/api/health` reports
 `planning: "parked"`.
 
+**Progression regressions are quarantined, never mirrored.** Progression is
+monotonic in normal play, so an upstream read that reports *less* progress than
+local state (a completed task uncompleted, a failed task un-failed, an objective
+counter moving down) is either a deliberate manual correction upstream or
+upstream corruption. `syncTarkovTracker` therefore holds such a read
+(`reason: "regression-quarantined"`, receipt persisted to
+`meta.pendingProgressRegression`, surfaced via `progressionStatus().pendingRegression`
+and a `notice` broadcast) and applies nothing. The player decides explicitly:
+`POST /api/state/progression/regression/{apply,reject}`. Every applying sync
+that changes something first writes a restorable snapshot of the local
+projection to `progress_snapshot` — contaminated completions are
+indistinguishable from real ones after the fact, so a "before" state is the only
+recourse. This exists because on 2026-08-06 TarkovMonitor 2.0.x (no seasonal
+gating on its TarkovTracker writes, no game mode transmitted) wrote KORD
+seasonal task states onto the account's PvP row via a PvP token bound to the
+seasonal profile id, silently uncompleting real main-profile tasks; seasonal
+reuses identical task ids, so only the direction of travel is detectable.
+
 **Progression import is plane-scoped, enforced at every entry point.**
 TarkovTracker projects `regular`/`pve` progression only, and its API tokens are
 per-mode (`PVP_` / `PVE_`). Importing a projection onto the wrong plane writes

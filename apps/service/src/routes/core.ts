@@ -222,11 +222,37 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
 
   // On-demand read sync (SPEC-8): pull the latest progress FROM TarkovTracker
   // into the local store. Read-only; 409 when no token is connected.
+  // Explicitly apply a quarantined backward-moving read (see findRegressions).
+  // Separate route so a regression can never be applied by an ordinary sync.
+  app.post("/api/state/progression/regression/apply", async (_req, reply) => {
+    if (!rt.config.tarkovTrackerToken) {
+      return reply.status(409).send({ error: "TarkovTracker not connected — add a token in Settings" });
+    }
+    const result = await rt.syncTarkovTracker({ acceptRegressions: true });
+    if (!result.ok) return reply.status(502).send({ error: result.error ?? "sync failed", reason: result.reason });
+    return { ok: true, applied: result.applied, reconciliation: result.reconciliation };
+  });
+
+  // Discard it instead: local state stands and the hold is cleared.
+  app.post("/api/state/progression/regression/reject", async () => ({
+    ok: true,
+    cleared: rt.rejectPendingRegression(),
+  }));
+
   app.post("/api/state/sync/tarkovtracker", async (_req, reply) => {
     if (!rt.config.tarkovTrackerToken) {
       return reply.status(409).send({ error: "TarkovTracker not connected — add a token in Settings" });
     }
     const result = await rt.syncTarkovTracker();
+    if (result.reason === "regression-quarantined") {
+      // 409: the read succeeded but was deliberately not applied.
+      return reply.status(409).send({
+        error: "progression regression quarantined",
+        reason:
+          "TarkovTracker reports less progress than local state — nothing was applied. Review, then apply or reject explicitly.",
+        reconciliation: result.reconciliation,
+      });
+    }
     if (!result.ok) {
       if (result.reason === "planning-parked" || result.reason === "token-plane-mismatch") {
         // Not a failure: TarkovTracker has no progression for this plane, so

@@ -102,6 +102,17 @@ CREATE TABLE IF NOT EXISTS event_log (
   payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_event_log_ts ON event_log(ts);
 CREATE INDEX IF NOT EXISTS idx_event_log_event_ts ON event_log(event, ts);
+-- Pre-import snapshots of the local progression projection. Upstream
+-- corruption is not always detectable at read time (a seasonal write landing on
+-- a PvP row is indistinguishable by content), so every apply keeps a restorable
+-- "before" state and the receipt that justified it.
+CREATE TABLE IF NOT EXISTS progress_snapshot (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  progress TEXT NOT NULL,
+  receipt TEXT);
+CREATE INDEX IF NOT EXISTS idx_progress_snapshot_ts ON progress_snapshot(ts);
 `;
 
 function ensureColumn(db: DatabaseSync, table: string, column: string, ddl: string): void {
