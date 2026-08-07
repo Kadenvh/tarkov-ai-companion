@@ -364,11 +364,14 @@ export function TonightsPlan(): ReactNode {
                 <span>{vm.route.unlocks.reduce((sum, event) => sum + event.tasks.length, 0)} route unlocks</span>
               </div>
               {vm.route.unlocks.length > 0 ? (
-                <div className="route-milestones">
+                <div className="datalist is-pairs">
                   {vm.route.unlocks.map((event) => (
-                    <span key={event.raidIndex} className="chip">
-                      Raid {event.raidIndex} opens {event.tasks.map((task) => task.name).join(" · ")}
-                    </span>
+                    <div className="datalist-row" key={event.raidIndex}>
+                      <span className="datalist-label">Raid {event.raidIndex} opens</span>
+                      <span className="datalist-status">
+                        {event.tasks.map((task) => task.name).join(", ")}
+                      </span>
+                    </div>
                   ))}
                 </div>
               ) : null}
@@ -378,12 +381,17 @@ export function TonightsPlan(): ReactNode {
                     {vm.route.levelThresholds.length} relevant level threshold
                     {vm.route.levelThresholds.length === 1 ? "" : "s"}
                   </summary>
-                  <div className="route-milestones">
+                  <div className="datalist">
                     {vm.route.levelThresholds.map((threshold) => (
-                      <span key={threshold.taskId} className="chip">
-                        {threshold.name} · L{threshold.requiredLevel} ·{" "}
-                        {threshold.raidIndex ? `after Raid ${threshold.raidIndex}` : "still blocked"}
-                      </span>
+                      <div className="datalist-row" key={threshold.taskId}>
+                        <span className="datalist-label">{threshold.name}</span>
+                        <span className="datalist-value">Level {threshold.requiredLevel}</span>
+                        <span
+                          className={`datalist-status ${threshold.raidIndex ? "is-met" : "is-blocked"}`}
+                        >
+                          {threshold.raidIndex ? `cleared after raid ${threshold.raidIndex}` : "still blocked"}
+                        </span>
+                      </div>
                     ))}
                   </div>
                 </details>
@@ -394,22 +402,33 @@ export function TonightsPlan(): ReactNode {
                     Kappa loyalty · {vm.loyalty.perTrader.filter((t) => t.met).length}/{vm.loyalty.perTrader.length}{" "}
                     traders at LL4 {vm.loyalty.fence.met ? "· Fence ready" : "· Fence lagging"}
                   </summary>
-                  <div className="route-milestones">
+                  <div className="datalist">
                     {vm.loyalty.perTrader.map((target) => (
-                      <span key={target.trader} className="chip">
-                        {target.name} · {target.reputation.toFixed(2)}/{target.targetReputation.toFixed(2)} rep
-                        {target.met
-                          ? target.projectedRaid
-                            ? ` · LL4 after Raid ${target.projectedRaid}`
-                            : " · LL4 ready"
-                          : " · beyond horizon"}
-                      </span>
+                      <div className="datalist-row" key={target.trader}>
+                        <span className="datalist-label">{target.name}</span>
+                        <span className="datalist-value">
+                          {target.reputation.toFixed(2)} / {target.targetReputation.toFixed(2)} rep
+                        </span>
+                        <span className={`datalist-status ${target.met ? "is-met" : "is-pending"}`}>
+                          {target.met
+                            ? target.projectedRaid
+                              ? `LL4 after raid ${target.projectedRaid}`
+                              : "LL4 ready"
+                            : `needs level ${target.requiredPlayerLevel} · beyond horizon`}
+                        </span>
+                      </div>
                     ))}
-                    <span className="chip">
-                      {vm.loyalty.fence.name} · {vm.loyalty.fence.reputation.toFixed(1)}/
-                      {vm.loyalty.fence.targetReputation.toFixed(1)} Scav karma
-                      {vm.loyalty.fence.met ? " · ready" : ` · ${vm.loyalty.fence.guidance}`}
-                    </span>
+                    <div className="datalist-row">
+                      <span className="datalist-label">{vm.loyalty.fence.name}</span>
+                      <span className="datalist-value">
+                        {vm.loyalty.fence.reputation.toFixed(1)} / {vm.loyalty.fence.targetReputation.toFixed(1)} karma
+                      </span>
+                      <span
+                        className={`datalist-status ${vm.loyalty.fence.met ? "is-met" : "is-blocked"}`}
+                      >
+                        {vm.loyalty.fence.met ? "ready" : "raise in scav raids — not plannable"}
+                      </span>
+                    </div>
                   </div>
                 </details>
               ) : null}

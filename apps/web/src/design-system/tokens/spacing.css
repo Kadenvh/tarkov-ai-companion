@@ -17,4 +17,11 @@
   --header-height: 44px;
   --sidebar-width: 224px;
   --sidebar-rail-width: 64px;
+
+  /* Minimum pointer-target height for any interactive control (buttons,
+     selects, inputs, disclosure summaries). Below ~32px a control is fiddly
+     to hit, especially on a second monitor being glanced at mid-session. */
+  --control-height: 34px;
+  /* Minimum height for small inline interactive elements (chips, tags). */
+  --control-height-sm: 24px;
 }
