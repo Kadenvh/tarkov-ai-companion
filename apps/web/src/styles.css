@@ -224,7 +224,7 @@ body {
 }
 
 .pulse-score strong { display: block; font: 700 17px/1 var(--font-mono); }
-.pulse-score span { display: block; margin-top: 5px; font-size: 9px; overflow: hidden; text-overflow: ellipsis; }
+.pulse-score span { display: block; margin-top: 5px; font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; }
 .pulse-1 { color: #e06c75; }
 .pulse-2 { color: #d99a5e; }
 .pulse-3 { color: #c8b36b; }
@@ -294,7 +294,13 @@ button {
   background: var(--color-surface-800);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  padding: var(--space-sm) 13px;
+  padding: var(--space-sm) var(--space-md);
+  /* guaranteed pointer target, and label stays centred at any height */
+  min-height: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
   cursor: pointer;
   transition:
     border-color var(--motion-fast) ease,
@@ -308,7 +314,8 @@ button:hover {
 button:active {
   background: color-mix(in srgb, var(--color-surface-700) 100%, var(--state-pressed));
 }
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: 2px;
 }
@@ -347,11 +354,18 @@ select,
 textarea {
   font: inherit;
   font-family: var(--font-mono);
+  font-size: var(--text-sm);
   color: var(--color-text);
   background: var(--color-surface-950);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
-  padding: var(--space-sm) 10px;
+  padding: var(--space-sm) var(--space-sm);
+  /* guaranteed pointer target — see --control-height */
+  min-height: var(--control-height);
+}
+
+textarea {
+  min-height: calc(var(--control-height) * 2);
 }
 input:hover,
 select:hover,
@@ -498,8 +512,8 @@ input[type="range"] {
 .statusbar {
   display: flex;
   align-items: center;
-  gap: 22px;
-  padding: 11px var(--space-lg);
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-lg);
   background: var(--color-surface-900);
   border-bottom: 1px solid var(--color-surface-700);
   flex-wrap: wrap;
@@ -990,14 +1004,14 @@ input[type="range"] {
 /* free-objective strip */
 .free-strip {
   display: flex;
-  gap: 9px;
+  gap: var(--space-sm);
   flex-wrap: wrap;
   align-items: center;
-  padding: 11px 15px;
+  padding: var(--space-sm) var(--space-md);
   background: var(--color-surface-900);
   border: 1px solid var(--color-surface-700);
   border-radius: var(--radius-md);
-  margin-bottom: 14px;
+  margin-bottom: var(--space-md);
   font-size: var(--text-base);
 }
 .free-strip .label {
@@ -1008,10 +1022,13 @@ input[type="range"] {
   font-weight: var(--font-weight-bold);
 }
 .chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
   background: var(--color-surface-800);
   border: 1px solid var(--border-default);
   border-radius: 999px;
-  padding: 3px 12px;
+  padding: var(--space-xs) var(--space-sm);
   font-size: var(--text-sm);
 }
 .chip .mono {
@@ -1202,7 +1219,7 @@ table.data code {
   padding: 8px;
   background: var(--panel);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1403,7 +1420,7 @@ table.data code {
   display: grid;
   gap: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .ledger-wide {
@@ -1422,7 +1439,7 @@ table.data code {
 .ledger-objectives legend {
   padding: 0 6px;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .ledger-objectives label {
@@ -1549,7 +1566,7 @@ table.data code {
   display: grid;
   gap: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .economy-profile input,
@@ -1574,7 +1591,7 @@ table.data code {
   justify-content: flex-end;
   gap: 6px 14px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .preparation-deadlines,
@@ -1621,7 +1638,7 @@ table.data code {
   display: grid;
   gap: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .ownership-input input {
@@ -1639,7 +1656,7 @@ table.data code {
   gap: 6px 16px;
   margin: 7px 0 0 25px;
   color: var(--color-warning-400, #d6a84b);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .danger-text {
@@ -1760,8 +1777,93 @@ table.data code {
 .route-milestones {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 12px;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+/* ---------------------------------------------------------------------------
+   .datalist — aligned label / value / status rows.
+
+   Replaces wrapped pill "chip soup" for multi-field records (loyalty targets,
+   level thresholds, route unlocks). Pills are for single short labels; once a
+   row carries two or more fields, wrapped pills force the eye to re-find each
+   field on every line. A grid keeps fields in columns so a column can be
+   scanned vertically at a glance, which is the whole point of this surface.
+   Columns collapse to stacked rows under ~520px (compact panel / narrow web).
+   --------------------------------------------------------------------------- */
+.datalist {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-sm);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.datalist-row {
+  display: grid;
+  grid-template-columns: minmax(9ch, 1.4fr) minmax(10ch, 1fr) minmax(12ch, 1.6fr);
+  align-items: baseline;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--text-sm);
+  background: color-mix(in srgb, var(--color-surface-900) 55%, transparent);
+}
+
+/* zebra banding: the cheapest way to keep a long row's fields associated */
+.datalist-row:nth-child(even) {
+  background: color-mix(in srgb, var(--color-surface-850) 70%, transparent);
+}
+
+.datalist-row + .datalist-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.datalist-label {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* numeric column: tabular figures so digits line up down the column */
+.datalist-value {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.datalist-status {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.datalist-status.is-met {
+  color: var(--color-success-400);
+}
+
+.datalist-status.is-pending {
+  color: var(--color-warning-400);
+}
+
+.datalist-status.is-blocked {
+  color: var(--color-text-muted);
+}
+
+/* two-column variant for label + status records with no numeric middle */
+.datalist.is-pairs .datalist-row {
+  grid-template-columns: minmax(12ch, 1fr) minmax(12ch, 1.4fr);
+}
+
+@media (max-width: 520px) {
+  .datalist-row,
+  .datalist.is-pairs .datalist-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-xs);
+  }
+  .datalist-value,
+  .datalist-status {
+    white-space: normal;
+  }
 }
 
 .route-value {
@@ -1775,11 +1877,26 @@ table.data code {
 }
 
 .mission-alternatives summary {
-  color: var(--text-dim);
+  /* a disclosure is a control: give it a real target and visible affordance */
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: 0 var(--space-xs);
+  margin: 0 calc(var(--space-xs) * -1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: .06em;
+  transition: color var(--motion-fast) ease, background var(--motion-fast) ease;
+}
+
+.mission-alternatives summary:hover {
+  color: var(--color-text);
+  background: var(--color-surface-800);
 }
 
 .mission-alternative {
@@ -1797,7 +1914,7 @@ table.data code {
 
 .mission-alternative span {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 @media (max-width: 760px) {
@@ -1812,7 +1929,7 @@ table.data code {
   display: block;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 @media (max-width: 850px) {

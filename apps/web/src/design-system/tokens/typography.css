@@ -11,8 +11,12 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     "Courier New", monospace;
 
-  /* Type scale (px) — compact; the app favors density over marketing spacing */
-  --text-xs: 11px;
+  /* Type scale (px) — compact; the app favors density over marketing spacing.
+     Floor is 12px: this is a second-monitor, glance-distance console in a
+     monospace stack, where 11px and below stops being scannable. Nothing in
+     the app chrome may go below --text-xs (the fixed-dimension broadcast
+     overlay scales independently). */
+  --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 14px;
   --text-lg: 16px;
