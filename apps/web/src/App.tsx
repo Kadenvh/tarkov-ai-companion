@@ -230,6 +230,17 @@ function StatusBar(): ReactNode {
               <span className={`modechip ${modeClass}`}>{health.gameMode}</span>
             </>
           ) : null}
+          {health?.progression?.pendingRegression ? (
+            <>
+              {" "}
+              <span
+                className="modechip warn"
+                title="TarkovTracker reported less progress than local state. Nothing was applied — review it in Raid Workspace."
+              >
+                progress hold
+              </span>
+            </>
+          ) : null}
           {health?.planning === "parked" ? (
             <>
               {" "}

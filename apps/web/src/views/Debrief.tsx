@@ -32,9 +32,85 @@ import type {
   NetWorthGoalResponse,
   ProposeWeightsResponse,
   ProgressionStatus,
+  ProgressReconciliationView,
   RaidHighlights,
   WeightChange,
 } from "../api/types";
+
+/**
+ * A backward-moving TarkovTracker read, held back pending an explicit decision.
+ * Progression is monotonic in normal play, so this is either a manual
+ * correction upstream or upstream corruption — on 2026-08-06 a TarkovMonitor
+ * token bound to the seasonal profile wrote seasonal task states onto the PvP
+ * row, uncompleting real tasks. Nothing is applied until the player chooses.
+ */
+function ProgressionHold({ hold }: { hold: ProgressReconciliationView }): ReactNode {
+  const { api, pushToast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const regressions = hold.regressions;
+  if (!regressions) return null;
+
+  const decide = async (action: "apply" | "reject"): Promise<void> => {
+    setBusy(true);
+    try {
+      await api.post(`/api/state/progression/regression/${action}`);
+      pushToast(
+        "info",
+        action === "apply"
+          ? "Upstream state applied. The previous progression was snapshotted first."
+          : "Upstream regression discarded — local progression stands.",
+        "Progression",
+      );
+      window.dispatchEvent(new Event("tac:reconciled"));
+    } catch {
+      pushToast("error", `Could not ${action} the held progression read.`, "Progression");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card route-receipt">
+      <div className="review-head">
+        <div>
+          <span className="eyebrow">Held back — nothing applied</span>
+          <h3>
+            TarkovTracker reports {regressions.total} item{regressions.total === 1 ? "" : "s"} as less complete than
+            local state
+          </h3>
+        </div>
+        <Badge kind="warn">review</Badge>
+      </div>
+      <p className="sub">
+        Progression normally only moves forward. This can be a correction you made upstream — or a wrong-mode write
+        (a seasonal token binding in TarkovMonitor writes seasonal state onto your PvP progress). Check TarkovTracker
+        before applying.
+      </p>
+      <div className="datalist">
+        {regressions.shown.map((diff) => (
+          <div className="datalist-row" key={`${diff.kind}:${diff.id}`}>
+            <span className="datalist-label">{diff.kind === "task" ? "Task" : "Objective"}</span>
+            <span className="datalist-value mono">{diff.id.slice(0, 8)}…</span>
+            <span className="datalist-status is-pending">
+              local {diff.local.complete ? "complete" : diff.local.failed ? "failed" : `count ${diff.local.count ?? 0}`}
+              {" → upstream "}
+              {diff.upstream.complete ? "complete" : diff.upstream.failed ? "failed" : `count ${diff.upstream.count ?? 0}`}
+            </span>
+          </div>
+        ))}
+      </div>
+      {regressions.truncated ? <span className="dim">…and more; the full receipt is in the service log.</span> : null}
+      <div className="ledger-actions">
+        <button disabled={busy} onClick={() => void decide("reject")}>
+          Keep local progression
+        </button>
+        <button disabled={busy} onClick={() => void decide("apply")}>
+          Apply upstream anyway
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function RouteAccuracy({ mission }: { mission: MissionStatus }): ReactNode {
   const evidence = mission.evidence;
@@ -449,6 +525,10 @@ export function RaidWorkspaceView(): ReactNode {
       <RaidLedger />
 
       {!isRaidActive ? <ThisRaidView embedded /> : null}
+
+      {progression?.pendingRegression ? (
+        <ProgressionHold hold={progression.pendingRegression} />
+      ) : null}
 
       <div className="card-grid">
         <div className="card">

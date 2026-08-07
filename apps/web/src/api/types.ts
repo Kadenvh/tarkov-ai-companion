@@ -951,32 +951,48 @@ export interface LedgerResponse {
   tags: string[];
 }
 
+export interface ProgressReconciliationView {
+  source: "tarkovtracker";
+  authority: "upstream";
+  writeOwner: "tarkovmonitor";
+  observedAt: string;
+  fromCache: boolean;
+  applied: {
+    tasks: number;
+    objectives: number;
+    hideout: number;
+    traders: number;
+    level: boolean;
+    faction: boolean;
+  };
+  differences: {
+    total: number;
+    shown: ProgressDifference[];
+    truncated: boolean;
+  };
+  /** differences that would move progression BACKWARD (quarantined) */
+  regressions?: {
+    total: number;
+    shown: ProgressDifference[];
+    truncated: boolean;
+  };
+}
+
 export interface ProgressionStatus {
   configured: boolean;
   schedulerRunning: boolean;
   syncMinutes: number;
   lastAttemptAt: string | null;
   lastError: string | null;
-  reconciliation: {
-    source: "tarkovtracker";
-    authority: "upstream";
-    writeOwner: "tarkovmonitor";
-    observedAt: string;
-    fromCache: boolean;
-    applied: {
-      tasks: number;
-      objectives: number;
-      hideout: number;
-      traders: number;
-      level: boolean;
-      faction: boolean;
-    };
-    differences: {
-      total: number;
-      shown: ProgressDifference[];
-      truncated: boolean;
-    };
-  } | null;
+  reconciliation: ProgressReconciliationView | null;
+  /**
+   * A backward-moving upstream read held back pending an explicit decision.
+   * Apply with POST /api/state/progression/regression/apply, discard with
+   * .../reject.
+   */
+  pendingRegression?: ProgressReconciliationView | null;
+  /** restorable pre-apply progression snapshots, newest first */
+  snapshots?: { id: number; ts: string; reason: string }[];
 }
 
 export interface TarkovTrackerSyncResponse {

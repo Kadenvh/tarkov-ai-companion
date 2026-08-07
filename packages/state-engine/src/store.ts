@@ -818,6 +818,51 @@ export class ProfileStore {
     return out;
   }
 
+  // -- progression snapshots --------------------------------------------------
+
+  /**
+   * Persist the current progression projection before an import mutates it.
+   * Upstream corruption is not always detectable by content (a seasonal write
+   * landing on a PvP row reuses the same task ids), so a restorable "before"
+   * state plus the receipt that justified the apply is the only recourse once a
+   * bad sync is discovered after the fact. Returns the snapshot row id.
+   */
+  snapshotProgress(reason: string, receipt?: unknown): number {
+    const info = this.db
+      .prepare("INSERT INTO progress_snapshot (ts, reason, progress, receipt) VALUES (?, ?, ?, ?)")
+      .run(
+        nowIso(),
+        reason,
+        JSON.stringify(this.exportTarkovTracker()),
+        receipt === undefined ? null : JSON.stringify(receipt),
+      );
+    return Number(info.lastInsertRowid as number | bigint);
+  }
+
+  /** Most recent progression snapshots, newest first (id/ts/reason only — payloads stay on disk). */
+  listProgressSnapshots(limit = 10): { id: number; ts: string; reason: string }[] {
+    return this.db
+      .prepare("SELECT id, ts, reason FROM progress_snapshot ORDER BY id DESC LIMIT ?")
+      .all(limit) as { id: number; ts: string; reason: string }[];
+  }
+
+  /** Read one snapshot's stored projection back (for inspection or restore). */
+  getProgressSnapshot(id: number): { id: number; ts: string; reason: string; progress: TarkovTrackerProgress } | null {
+    const row = this.db.prepare("SELECT id, ts, reason, progress FROM progress_snapshot WHERE id = ?").get(id) as
+      | { id: number; ts: string; reason: string; progress: string }
+      | undefined;
+    if (!row) return null;
+    return { id: row.id, ts: row.ts, reason: row.reason, progress: JSON.parse(row.progress) as TarkovTrackerProgress };
+  }
+
+  /** Trim snapshot history to the newest `keep` rows. */
+  pruneProgressSnapshots(keep = 20): number {
+    const info = this.db
+      .prepare("DELETE FROM progress_snapshot WHERE id NOT IN (SELECT id FROM progress_snapshot ORDER BY id DESC LIMIT ?)")
+      .run(keep);
+    return Number(info.changes as number | bigint);
+  }
+
   // -- planner handoff --------------------------------------------------------
 
   toPlayerState(): PlayerStateShape {

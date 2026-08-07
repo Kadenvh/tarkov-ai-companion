@@ -80,7 +80,7 @@ describe("progression import is refused on planes with no upstream source", () =
 
     // the store must be untouched — no task rows, no reconciliation receipt
     const state = (await app.inject({ method: "GET", url: "/api/state" })).json();
-    expect(state.completedTasks ?? []).toHaveLength(0);
+    expect(state.tasks).toHaveLength(0);
     const health = (await app.inject({ method: "GET", url: "/api/health" })).json();
     expect(health.planning).toBe("parked");
     expect(health.progression.schedulerRunning).toBe(false);
@@ -113,6 +113,104 @@ describe("progression import is refused on planes with no upstream source", () =
     const res = await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
     expect(res.statusCode).toBe(200);
     expect(res.json().applied).toMatchObject({ tasks: 2 });
+  });
+});
+
+/**
+ * Regression quarantine (2026-08-06 incident): TarkovMonitor 2.0.x writes
+ * seasonal task states to TarkovTracker under whatever token is bound to the
+ * profile id, with no game mode, so a PvP token bound to a seasonal profile
+ * silently uncompleted real main-profile tasks upstream. Seasonal reuses the
+ * same task ids, so only the DIRECTION of the change is suspicious.
+ */
+describe("backward-moving progression reads are quarantined, not mirrored", () => {
+  afterEach(closeApps);
+
+  /** upstream claims a task is NOT complete that local holds as complete */
+  const regressedBody = {
+    data: {
+      tasksProgress: [{ id: "5936d90786f7742b1420ba5b", complete: false }],
+      taskObjectivesProgress: [],
+      hideoutModulesProgress: [],
+      playerLevel: 42,
+      pmcFaction: "USEC",
+    },
+  };
+  const regressedFetch = (): FetchLike => async (url) =>
+    url.includes("/progress")
+      ? fakeResponse(regressedBody, 200, { "X-RateLimit-Remaining": "997" })
+      : fakeResponse({});
+
+  /**
+   * An app whose upstream reports the regressed payload, with local state
+   * seeded directly so the task is already complete locally. Seeding through
+   * the store (not a first sync) keeps the single upstream read uncached.
+   */
+  async function seeded() {
+    const app = await testApp({
+      config: withToken(),
+      sources: buildSourceRegistry({ token: "PVP_tkn", fetchImpl: regressedFetch() }),
+      trackerSyncIntervalMs: 0,
+    });
+    app.tac.store.importTarkovTracker(progressBody.data);
+    expect(app.tac.store.getTask("5936d90786f7742b1420ba5b")).toMatchObject({ complete: true });
+    return app;
+  }
+
+  it("409s and applies nothing when the read undoes local progress", async () => {
+    const app = await seeded();
+
+    const res = await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toMatch(/regression quarantined/i);
+    expect(res.json().reconciliation.regressions.total).toBe(1);
+    expect(res.json().reconciliation.applied).toMatchObject({ tasks: 0, objectives: 0 });
+
+    // local progress is untouched, and the hold is visible in status
+    const state = (await app.inject({ method: "GET", url: "/api/state" })).json();
+    expect(state.tasks.find((t: { taskId: string }) => t.taskId === "5936d90786f7742b1420ba5b")).toMatchObject({ complete: true });
+    const status = (await app.inject({ method: "GET", url: "/api/state/progression-status" })).json();
+    expect(status.pendingRegression.regressions.total).toBe(1);
+  });
+
+  it("applies only on the explicit apply route, keeping a restorable snapshot", async () => {
+    const app = await seeded();
+    await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" }); // quarantined
+
+    const applied = await app.inject({ method: "POST", url: "/api/state/progression/regression/apply" });
+    expect(applied.statusCode).toBe(200);
+    const state = (await app.inject({ method: "GET", url: "/api/state" })).json();
+    expect(state.tasks.find((t: { taskId: string }) => t.taskId === "5936d90786f7742b1420ba5b")).toMatchObject({ complete: false });
+
+    const status = (await app.inject({ method: "GET", url: "/api/state/progression-status" })).json();
+    expect(status.pendingRegression).toBeNull();
+    // the pre-apply projection was snapshotted so the change is reconstructible
+    expect(status.snapshots.length).toBeGreaterThan(0);
+    expect(status.snapshots[0].reason).toMatch(/accepted-regression/);
+  });
+
+  it("rejecting clears the hold and leaves local state alone", async () => {
+    const app = await seeded();
+    await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+
+    const rejected = await app.inject({ method: "POST", url: "/api/state/progression/regression/reject" });
+    expect(rejected.json()).toMatchObject({ ok: true, cleared: true });
+    const state = (await app.inject({ method: "GET", url: "/api/state" })).json();
+    expect(state.tasks.find((t: { taskId: string }) => t.taskId === "5936d90786f7742b1420ba5b")).toMatchObject({ complete: true });
+    const status = (await app.inject({ method: "GET", url: "/api/state/progression-status" })).json();
+    expect(status.pendingRegression).toBeNull();
+  });
+
+  it("forward-only reads still apply without a hold", async () => {
+    const app = await testApp({
+      config: withToken(),
+      sources: buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() }),
+      trackerSyncIntervalMs: 0,
+    });
+    const res = await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+    expect(res.statusCode).toBe(200);
+    const status = (await app.inject({ method: "GET", url: "/api/state/progression-status" })).json();
+    expect(status.pendingRegression).toBeNull();
   });
 });
 
