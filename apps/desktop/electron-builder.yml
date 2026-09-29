@@ -46,6 +46,10 @@ files:
 
 asar: true
 
+# Service and agent dependencies are already bundled into standalone sidecars.
+# Returning false tells electron-builder not to scan/copy workspace node_modules.
+beforeBuild: ./scripts/skip-node-modules.mjs
+
 # Bundled sidecar payload + Node runtime, copied verbatim into
 # <install>/resources/. These are the pieces the standalone build needs; the
 # `runtime/` node.exe is NOT committed — populate-runtime.mjs regenerates it.
@@ -60,8 +64,8 @@ extraResources:
     to: sidecars/web/dist
     filter:
       - "**/*"
-  # Read-only game data the sidecars load (snapshots + curated story dataset).
-  # main.ts points TAC_SNAPSHOT_DIR / TAC_STORY_DIR here in packaged mode. The
+  # Read-only game data the sidecars load (snapshots + story + pinned overlay).
+  # main.ts points TAC_SNAPSHOT_DIR / TAC_STORY_DIR / TAC_OVERLAY_DIR here. The
   # writable data/local is NOT staged — it is created under the userData dir.
   - from: ../../data/snapshots
     to: data/snapshots
@@ -69,6 +73,10 @@ extraResources:
       - "**/*"
   - from: ../../data/story
     to: data/story
+    filter:
+      - "**/*"
+  - from: ../../data/overlay
+    to: data/overlay
     filter:
       - "**/*"
   # Standalone Node 24+ runtime (populate-runtime.mjs). Spawns the .mjs bundles.

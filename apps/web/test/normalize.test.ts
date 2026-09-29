@@ -41,6 +41,15 @@ describe("normalizePlanResponse", () => {
       horizon: 10,
       goals: [{ type: "kappa" }],
       weights: { task: 1, xp: 0.15, criticality: 0.4 },
+      goalReceipt: {
+        ready: true,
+        blockers: [],
+        tasks: { total: 257, completed: 57, remaining: 200 },
+        story: { total: 0, completed: 0, remaining: 0, conditional: 0 },
+        nextStoryTargets: [],
+        storyAlternativeGates: [],
+        prestigeStages: [],
+      },
       plan: innerPlan,
       foresight: [
         {
@@ -87,6 +96,7 @@ describe("normalizePlanResponse", () => {
     expect(flat!.mapNames?.["5704e3c2d2720bac5b8b4567"]).toBe("Woods");
     expect((flat!.warnings as Record<string, unknown[]>)["1"]).toHaveLength(1);
     expect(flat!.goalTaskCount).toBe(257);
+    expect(flat!.goalReceipt?.tasks.remaining).toBe(200);
     expect(flat!.mission?.evidence.reviewedPlannedRaids).toBe(2);
     expect(flat!.mission?.evidence.reviewCoverage).toBe(0.5);
     expect(flat!.mission?.evidence.objectiveHitRate).toBeCloseTo(1 / 3);
@@ -119,6 +129,7 @@ describe("normalizeStoryResponse", () => {
         stages: { "tour-01": true },
         decisions: { ticket_kerman: "refuse" },
         endings: { possible: ["savior"], locked: [], forced: null },
+        blockers: ["The Ticket is not Wiki-verified."],
       },
     });
     expect(flat).not.toBeNull();
@@ -126,6 +137,7 @@ describe("normalizeStoryResponse", () => {
     expect(flat!.decisions).toHaveLength(1);
     expect(flat!.playerStatus?.stages?.["tour-01"]).toBe(true);
     expect(flat!.playerStatus?.decisions?.["ticket_kerman"]).toBe("refuse");
+    expect(flat!.evaluation?.blockers).toEqual(["The Ticket is not Wiki-verified."]);
   });
 
   it("passes flat responses through and rejects junk", () => {

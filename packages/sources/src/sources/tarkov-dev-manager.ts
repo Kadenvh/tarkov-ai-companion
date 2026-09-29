@@ -107,9 +107,9 @@ export interface TarkovDevManagerSourceOptions {
 const globalFetchImpl: FetchLike = (url, init) =>
   (globalThis.fetch as unknown as FetchLike)(url, init);
 
-/** Normalize to the API's `regular`|`pve` literal (mirrors monitor's `submit.ts`). */
 function apiGameMode(mode: GameMode): "regular" | "pve" {
-  return mode === "pve" ? "pve" : "regular";
+  if (mode === "pvp-season") throw new Error("Seasonal manager submissions are not verified");
+  return mode;
 }
 
 /**

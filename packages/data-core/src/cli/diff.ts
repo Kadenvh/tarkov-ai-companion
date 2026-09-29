@@ -6,18 +6,19 @@
  *   pnpm --filter @tac/data-core diff                 # previous -> latest
  *   pnpm --filter @tac/data-core diff <to>            # (to's predecessor) -> to
  *   pnpm --filter @tac/data-core diff <from> <to>     # explicit pair
- *   ... [--json] [--mode regular|pve]
+ *   ... [--json] [--mode regular|pve|pvp-season]
  *
  * (Runnable via tsx, like the existing snapshot CLI.)
  */
-import type { GameMode } from "@tac/shared";
+import { GameMode } from "@tac/shared";
 import { diffSnapshots, formatDiff } from "../diff.js";
 import { listSnapshots, previousSnapshotOf, snapshotExists } from "../snapshot.js";
 
 const argv = process.argv.slice(2);
 const json = argv.includes("--json");
 const modeIdx = argv.indexOf("--mode");
-const mode: GameMode = modeIdx !== -1 && argv[modeIdx + 1] === "pve" ? "pve" : "regular";
+const modeArg = modeIdx === -1 ? "regular" : argv[modeIdx + 1];
+const mode = GameMode.parse(modeArg);
 const positional = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--mode");
 
 function die(msg: string): never {

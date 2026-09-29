@@ -38,6 +38,17 @@ describe("ACTIVE snapshot pin (M8.2)", () => {
     expect(latestSnapshot().version).toBe("1.1.0.0.46624");
   });
 
+  it("uses a mode-scoped pin without changing the default world", () => {
+    const root = snapshotRoot();
+    stage(root, "1.1.0.0.46624");
+    stage(root, "1.1.0.1.46777");
+    writeFileSync(join(root, "ACTIVE"), "1.1.0.0.46624\n");
+    writeFileSync(join(root, "ACTIVE.pvp-season"), "1.1.0.1.46777\n");
+
+    expect(latestSnapshot("regular").version).toBe("1.1.0.0.46624");
+    expect(latestSnapshot("pvp-season").version).toBe("1.1.0.1.46777");
+  });
+
   it("fails hard when no ACTIVE pin exists — staged downloads are never promoted implicitly", () => {
     const root = snapshotRoot();
     stage(root, "1.2.0.0.50000");

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildTaskGraph, loadWorld, KAPPA_REWORK, type LoadedWorld, type Task } from "@tac/data-core";
 import { LevelCurve } from "../src/levels.js";
 import { PlayerState, toSim } from "../src/state.js";
-import { resolveGoalTasks } from "../src/goals.js";
+import { compileProgressionGoals, resolveGoalTasks } from "../src/goals.js";
 import { buildPlan, DEFAULT_WEIGHTS } from "../src/director.js";
 import { availableTasks } from "../src/availability.js";
 import {
@@ -41,9 +41,9 @@ describe("goal resolution", () => {
     for (const id of KAPPA_REWORK.anchorTasks) expect(kappa.has(id)).toBe(true);
     const triad = KAPPA_REWORK.anchorAlternatives[0]!;
     expect(triad.filter((id) => kappa.has(id))).toHaveLength(1);
-    // dramatically narrower than the retired 257-task path, but includes prereq chains
+    // Overlay 1.66 filters 26 disabled legacy Kappa rows from the raw 257 flags.
     const flagged = Object.values(world.graph.tasks).filter((t) => t.kappaRequired).length;
-    expect(flagged).toBe(257);
+    expect(flagged).toBe(231);
     expect(kappa.size).toBeGreaterThan(KAPPA_REWORK.anchorTasks.length + 1);
     expect(kappa.size).toBeLessThan(flagged / 2);
   });
@@ -65,6 +65,56 @@ describe("goal resolution", () => {
     const kappa = resolveGoalTasks(legacyGraph, [{ type: "kappa" }]);
     const flagged = Object.values(legacyGraph.tasks).filter((t) => t.kappaRequired).length;
     expect(kappa.size).toBeGreaterThanOrEqual(flagged);
+  });
+
+  it("compiles the explicit story OR gate for Network Provider", () => {
+    const compiled = compileProgressionGoals(
+      world,
+      [{ type: "tasks", ids: ["625d6ff5ddc94657c21a1625"] }],
+    );
+
+    expect(compiled.storyAlternativeGates).toEqual([
+      {
+        taskId: "625d6ff5ddc94657c21a1625",
+        semantics: "any",
+        chapterIds: ["batya", "the-ticket"],
+      },
+    ]);
+    expect(compiled.blockers).toEqual([]);
+  });
+
+  it("compiles selected endings in the story namespace", () => {
+    const compiled = compileProgressionGoals(world, [{ type: "ending", endingId: "savior" }]);
+
+    expect(compiled.taskIds).toEqual([]);
+    const objectiveIds = compiled.storyTargets.map((target) => target.objectiveId).filter(Boolean);
+    expect(objectiveIds).toContain("the-ticket-main-10");
+    expect(objectiveIds.length).toBeGreaterThan(40);
+    expect(compiled.blockers).toEqual([]);
+  });
+
+  it("keeps current prestige requirements staged instead of flattening future resets", () => {
+    const compiled = compileProgressionGoals(
+      world,
+      [{ type: "prestige", level: 4 }],
+      { completed: new Set(), failed: new Set(), prestige: 3 },
+    );
+
+    expect(compiled.prestigeStages).toHaveLength(1);
+    expect(compiled.prestigeStages[0]).toMatchObject({ level: 4 });
+    expect(compiled.prestigeStages[0]!.taskIds).toHaveLength(1);
+    expect(compiled.prestigeStages[0]!.storyTargets).toEqual([]);
+    expect(compiled.blockers).toEqual([]);
+  });
+
+  it("blocks unsupported ending and prestige targets", () => {
+    const compiled = compileProgressionGoals(world, [
+      { type: "ending", endingId: "unknown" },
+      { type: "prestige", level: 7 },
+    ]);
+
+    expect(compiled.blockers).toContain("Ending unknown has no canonical objective targets.");
+    expect(compiled.blockers).toContain("Prestige 7 exceeds the 6 canonical levels.");
   });
 });
 

@@ -1,6 +1,6 @@
 /**
- * Goals dashboard (M5.3) — goal picker (kappa / lightkeeper / level N / custom
- * tasks), planner-rationale summary, Kappa/LK progress bars, and story tracker.
+ * Goals dashboard — player-selected progression outcomes, compiler readiness,
+ * planner rationale and task progress.
  *
  * POSTs the CONTRACTS §5.2 body { goals, weights }. Custom-task search tries
  * the optional GET /api/graph/tasks?q= extension (documented in SPEC-7) and
@@ -11,24 +11,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../store";
 import { readGraphSummary } from "../lib/normalize";
 import { Empty, ProgressBar } from "../components/common";
-import { StoryTracker } from "./StoryTracker";
 import type { Goal, GraphSummaryResponse } from "../api/types";
 
 interface TaskHit {
   id: string;
   name: string;
-}
-
-function goalKey(goal: Goal): string {
-  switch (goal.type) {
-    case "kappa":
-    case "lightkeeper":
-      return goal.type;
-    case "level":
-      return `level:${goal.level}`;
-    case "tasks":
-      return `tasks:${goal.ids.join(",")}`;
-  }
 }
 
 export function GoalsView(): ReactNode {
@@ -48,6 +35,8 @@ export function GoalsView(): ReactNode {
 
   const has = (type: Goal["type"]): boolean => draftGoals.some((g) => g.type === type);
   const levelGoal = draftGoals.find((g): g is Extract<Goal, { type: "level" }> => g.type === "level");
+  const endingGoal = draftGoals.find((g): g is Extract<Goal, { type: "ending" }> => g.type === "ending");
+  const prestigeGoal = draftGoals.find((g): g is Extract<Goal, { type: "prestige" }> => g.type === "prestige");
   const tasksGoal = draftGoals.find((g): g is Extract<Goal, { type: "tasks" }> => g.type === "tasks");
 
   const toggleGoal = (type: "kappa" | "lightkeeper"): void => {
@@ -62,6 +51,22 @@ export function GoalsView(): ReactNode {
     setDraftGoals((prev) => {
       const rest = prev.filter((g) => g.type !== "level");
       return level && level > 1 ? [...rest, { type: "level", level }] : rest;
+    });
+  };
+
+  const setEndingGoal = (endingId: Extract<Goal, { type: "ending" }>["endingId"] | null): void => {
+    setDirty(true);
+    setDraftGoals((prev) => {
+      const rest = prev.filter((goal) => goal.type !== "ending");
+      return endingId ? [...rest, { type: "ending", endingId }] : rest;
+    });
+  };
+
+  const setPrestigeGoal = (level: number | null): void => {
+    setDirty(true);
+    setDraftGoals((prev) => {
+      const rest = prev.filter((goal) => goal.type !== "prestige");
+      return level ? [...rest, { type: "prestige", level }] : rest;
     });
   };
 
@@ -233,6 +238,45 @@ export function GoalsView(): ReactNode {
                 }
               />
             </label>
+            <label>
+              Ending{" "}
+              <select
+                value={endingGoal?.endingId ?? ""}
+                onChange={(event) => setEndingGoal(
+                  event.target.value
+                    ? event.target.value as Extract<Goal, { type: "ending" }>["endingId"]
+                    : null,
+                )}
+              >
+                <option value="">—</option>
+                {(goals?.catalog?.endings ?? []).map((ending) => (
+                  <option key={ending.id} value={ending.id}>{ending.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Prestige{" "}
+              <select
+                value={prestigeGoal?.level ?? ""}
+                onChange={(event) => setPrestigeGoal(
+                  event.target.value === "" ? null : Number(event.target.value),
+                )}
+              >
+                <option value="">—</option>
+                {Array.from(
+                  { length: goals?.catalog?.prestige.maxLevel ?? 0 },
+                  (_, index) => index + 1,
+                ).map((level) => (
+                  <option
+                    key={level}
+                    value={level}
+                    disabled={level <= (goals?.catalog?.prestige.currentLevel ?? 0)}
+                  >
+                    {level}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           <h3>Custom tasks</h3>
@@ -296,11 +340,11 @@ export function GoalsView(): ReactNode {
           ))}
 
           <div className="controls-row" style={{ marginTop: 16 }}>
-            <button className="primary" disabled={!dirty || saving} onClick={() => void save()}>
+            <button className="primary" disabled={!dirty || saving || draftGoals.length === 0} onClick={() => void save()}>
               {saving ? "Saving…" : dirty ? "Save goals" : "Saved"}
             </button>
             <span className="sub" style={{ margin: 0 }}>
-              {draftGoals.length === 0 ? "No goals set — plan will be empty." : goalsSummary(draftGoals)}
+              {draftGoals.length === 0 ? "Choose at least one progression target." : goalsSummary(draftGoals)}
             </span>
           </div>
         </div>
@@ -338,13 +382,12 @@ export function GoalsView(): ReactNode {
             <span>{player.failedTasks}</span>
           </div>
         </div>
+
+        <GoalReceiptCard />
       </div>
 
       <h3>TarkovTracker sync</h3>
       <TrackerSyncCard />
-
-      <h3>Story &amp; endings</h3>
-      <StoryTracker />
 
       {draftGoals.length === 0 && foresight.length === 0 ? (
         <Empty>Pick a goal above to start planning.</Empty>
@@ -388,6 +431,12 @@ function TrackerSyncCard(): ReactNode {
         <div className="kv">
           <span className="k">Status</span>
           <span>{sync.schedulerRunning ? "scheduled read feed" : "connected · manual refresh"}</span>
+          {sync.upstreamTasks ? (
+            <>
+              <span className="k">Tracker tasks</span>
+              <span>{sync.upstreamTasks.completed} / {sync.upstreamTasks.total} completed</span>
+            </>
+          ) : null}
           {sync.lastError ? (
             <>
               <span className="k">Last error</span>
@@ -398,14 +447,14 @@ function TrackerSyncCard(): ReactNode {
       ) : (
         <p className="sub" style={{ marginTop: 0 }}>
           Not connected. Paste your token from tarkovtracker.org → Settings → API token (use the
-          one matching this profile&apos;s mode, PVP_/PVE_) to read progress maintained by
+          one matching this profile&apos;s mode: PVP_, PVE_, or SZN_) to read progress maintained by
           TarkovMonitor. The Companion never writes tracker progress.
         </p>
       )}
       <div className="row" style={{ marginTop: 8 }}>
         <input
           type="password"
-          placeholder={sync?.configured ? "replace token…" : "PVP_…"}
+          placeholder={sync?.configured ? "replace token…" : health?.gameMode === "pvp-season" ? "SZN_…" : health?.gameMode === "pve" ? "PVE_…" : "PVP_…"}
           value={token}
           onChange={(e) => setToken(e.target.value)}
           style={{ flex: 1 }}
@@ -426,6 +475,10 @@ function goalsSummary(goals: Goal[]): string {
           return "Kappa";
         case "lightkeeper":
           return "Lightkeeper";
+        case "ending":
+          return `${g.endingId[0]?.toUpperCase()}${g.endingId.slice(1)} ending`;
+        case "prestige":
+          return `Prestige ${g.level}`;
         case "level":
           return `Level ${g.level}`;
         case "tasks":
@@ -433,4 +486,52 @@ function goalsSummary(goals: Goal[]): string {
       }
     })
     .join(" + ");
+}
+
+function GoalReceiptCard(): ReactNode {
+  const { goals } = useApp();
+  const receipt = goals?.receipt;
+  if (!receipt) return <div className="card"><Empty>Goal compilation is not available.</Empty></div>;
+
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>Goal-critical path</h3>
+      <p className="sub">
+        {receipt.ready
+          ? "Canonical task and story requirements compiled successfully."
+          : "Planning is blocked until the knowledge findings below are resolved."}
+      </p>
+      <div className="kv">
+        <span className="k">Task closure</span>
+        <span>{receipt.tasks.completed} / {receipt.tasks.total}</span>
+        <span className="k">Required story</span>
+        <span>{receipt.story.completed} / {receipt.story.total}</span>
+        <span className="k">Unresolved branches</span>
+        <span>{receipt.story.conditional}</span>
+      </div>
+      {receipt.blockers.map((blocker) => (
+        <div key={blocker} className="warning-box critical">{blocker}</div>
+      ))}
+      {receipt.nextStoryTargets.length > 0 ? (
+        <>
+          <h3>Next canonical story requirements</h3>
+          <ul className="objective-list">
+            {receipt.nextStoryTargets.map((target) => (
+              <li key={`${target.chapterId}:${target.objectiveId ?? "chapter"}:${target.applicability}`}>
+                <span className="tick">{target.applicability === "conditional" ? "?" : "→"}</span>
+                <span>
+                  <strong>{target.objectiveName ?? `Complete ${target.chapterName}`}</strong>
+                  <div className="note">
+                    {target.chapterName}
+                    {target.maps.length > 0 ? ` · ${target.maps.join(", ")}` : ""}
+                    {target.applicability === "conditional" ? " · depends on an unresolved decision" : ""}
+                  </div>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
+  );
 }

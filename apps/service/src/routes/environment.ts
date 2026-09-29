@@ -23,6 +23,7 @@ import {
 } from "@tac/environment";
 import type { GameMode } from "@tac/shared";
 import type { ServiceRuntime } from "../runtime.js";
+import { ExperimentSetup } from "@tac/shared";
 
 /**
  * CONTRACTS §5.4 — environment routes, plus the documented PresentMon-import
@@ -51,6 +52,24 @@ const PerfImportBody = z
     ts: z.string().optional(),
   })
   .refine((b) => b.csv !== undefined || b.path !== undefined, { message: "provide `csv` or `path`" });
+
+const ExperimentSetupBody = ExperimentSetup.omit({ updated_at: true });
+
+function experimentReadiness(rt: ServiceRuntime) {
+  const setup = rt.experimentStore.getSetup();
+  const storage = rt.experimentStore.status() as { hosts: number; batches: number; records: number; latest: unknown };
+  const blockers: string[] = [];
+  if (!setup) blockers.push("Experiment setup has not been recorded.");
+  if (setup?.baseline_gate === "UPDATES_IN_PROGRESS") blockers.push("HERO BIOS/LAN updates are still in progress.");
+  if (setup?.baseline_gate === "UPDATED_VERIFIED" && !setup.hero.bios_version) blockers.push("Exact HERO BIOS version has not been recorded.");
+  if (setup?.baseline_gate === "UPDATED_VERIFIED" && !setup.hero.nic_driver_version) blockers.push("Exact HERO NIC driver version has not been recorded.");
+  if (setup?.hero.gamefirst_mode === "UNKNOWN") blockers.push("GameFirst operating mode is unverified.");
+  if (setup?.hero.gamefirst_mode === "OBSERVE_ONLY" && setup.hero.gamefirst_observer_qualified !== true) blockers.push("GameFirst OBSERVE_ONLY has not passed its A/A observer qualification.");
+  if (setup?.hero.gamefirst_mode === "MANAGED") blockers.push("GameFirst MANAGED is a treatment and cannot enter the DIRECT baseline.");
+  if (!rt.experimentIngestConfigured) blockers.push("HERO↔ZOE mTLS pairing is not configured.");
+  if (rt.experimentIngestConfigured && !rt.experimentStore.hasHost("hero")) blockers.push("Paired transport is ready, but no HERO collector telemetry has been received.");
+  return { setup, baselineReady: blockers.length === 0, blockers, storage };
+}
 
 interface PerfSampleDbRow {
   map: string | null;
@@ -90,8 +109,8 @@ export function registerEnvironmentRoutes(app: FastifyInstance, rt: ServiceRunti
         name: p.name,
         description: p.description,
       })),
-      // Coach Config Audit + ADS 1:1 helper (meta divergences, on-meta green
-      // checks, and the mouse-sensitivity 1:1 readout). Degrades to empty
+      // Coach Config Audit + raw sensitivity readout (meta divergences and
+      // on-meta green checks). Degrades to empty
       // arrays / undefined fields when files are missing.
       audit: auditConfig(settings),
     };
@@ -169,6 +188,17 @@ export function registerEnvironmentRoutes(app: FastifyInstance, rt: ServiceRunti
     });
 
     return { samples: rows.length, maps };
+  });
+
+  app.get("/api/environment/runtime", async () => rt.runtimeDiagnostics());
+
+  app.get("/api/environment/experiment", async () => experimentReadiness(rt));
+
+  app.put("/api/environment/experiment/setup", async (req, reply) => {
+    const body = ExperimentSetupBody.safeParse(req.body);
+    if (!body.success) return reply.status(400).send({ error: body.error.issues[0]?.message ?? "invalid experiment setup" });
+    rt.experimentStore.saveSetup({ ...body.data, updated_at: new Date().toISOString() });
+    return experimentReadiness(rt);
   });
 
   // Documented extension (SPEC-6): PresentMon CSV ingest -> perf_samples row (M6.3).

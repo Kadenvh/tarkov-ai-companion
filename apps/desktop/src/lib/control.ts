@@ -17,15 +17,16 @@ export interface DesktopControlHandlers {
   syncLogs(): Promise<ControlReply>;
   recordPulse(score: number): Promise<ControlReply>;
   raidState(): Promise<ControlReply>;
+  quitApp(): void;
 }
 
 export type ControlRoute =
   | { readonly kind: "health" }
   | { readonly kind: "raid" }
-  | { readonly kind: "command"; readonly command: "main" | "panel" | "review" | "hide" | "restart" | "sync" }
+  | { readonly kind: "command"; readonly command: "main" | "panel" | "review" | "hide" | "restart" | "sync" | "quit" }
   | { readonly kind: "pulse"; readonly score: number };
 
-const COMMANDS = ["main", "panel", "review", "hide", "restart", "sync"] as const;
+const COMMANDS = ["main", "panel", "review", "hide", "restart", "sync", "quit"] as const;
 type ControlCommand = (typeof COMMANDS)[number];
 
 export function parseControlRoute(method: string, requestUrl: string): ControlRoute | null {
@@ -93,6 +94,9 @@ export function startDesktopControlServer(
       } else if (route.command === "restart") {
         await handlers.restartServices();
         sendJson(response, { status: 200, body: { ok: true } });
+      } else if (route.command === "quit") {
+        sendJson(response, { status: 200, body: { ok: true } });
+        handlers.quitApp();
       } else {
         sendJson(response, await handlers.syncLogs());
       }

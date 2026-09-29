@@ -12,6 +12,12 @@ export interface SnapshotRef {
 
 export const ACTIVE_SNAPSHOT_FILE = "ACTIVE";
 
+function activeSnapshotFile(mode?: GameMode): string {
+  if (!mode) return ACTIVE_SNAPSHOT_FILE;
+  const scoped = `${ACTIVE_SNAPSHOT_FILE}.${mode}`;
+  return existsSync(join(snapshotDir(), scoped)) ? scoped : ACTIVE_SNAPSHOT_FILE;
+}
+
 /** All snapshot version labels on disk, ascending (lexicographic within a major line). */
 export function listSnapshots(): string[] {
   const root = snapshotDir();
@@ -27,8 +33,8 @@ export function listSnapshots(): string[] {
  * empty pin fails hard: downloads stage inertly and never become the running
  * world model without `snapshot:activate` (M8.2 / CONTRACTS §1.1).
  */
-export function latestSnapshot(): SnapshotRef {
-  const activeFile = join(snapshotDir(), ACTIVE_SNAPSHOT_FILE);
+export function latestSnapshot(mode?: GameMode): SnapshotRef {
+  const activeFile = join(snapshotDir(), activeSnapshotFile(mode));
   const version = existsSync(activeFile) ? readFileSync(activeFile, "utf8").trim() : "";
   if (!version) {
     throw new Error(

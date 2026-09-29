@@ -1,17 +1,15 @@
 /**
  * @tier T0 (pure data + diffing; nothing here touches disk).
  *
- * Coach **Config Audit** + **ADS 1:1 sensitivity helper** (M-coach).
+ * Coach **Config Audit** + raw sensitivity readout (M-coach).
  *
  * The audit surfaces where the player's live EFT config diverges from the
  * competitive-meta reference (`META_PROFILE` in profiles.ts). It BUILDS ON the
  * existing `diffSettings` engine — every finding is "current ≠ meta target" —
  * and layers a severity + the on-meta green-check confirmations on top.
  *
- * Reconciliation with the 1:1 helper: `META_PROFILE` encodes NO mouse key, so
- * the divergence list can NEVER flag ADS. ADS is owned entirely here by the
- * 1:1 helper — an ADS ≈ hipfire × √2 is the intentional "true aim" tune and is
- * surfaced as a green confirmation, not an outlier.
+ * `META_PROFILE` encodes no mouse key. Sensitivity values are reported without
+ * classifying any community coefficient as a confirmed target.
  */
 import type { EftSettings, SettingValue } from "./eft-settings.js";
 import { getSetting } from "./eft-settings.js";
@@ -116,38 +114,6 @@ const CONFIRMATIONS: ConfirmationSpec[] = [
   },
 ];
 
-// ---------------------------------------------------------------- ADS 1:1
-
-/**
- * Community "1:1 / true aim" coefficient: ADS sensitivity = hipfire × √2, so a
- * 360° hipfire flick and a 360° ADS turn cover the same mouse distance.
- *
- * IMPORTANT: this is a widely-shared rule-of-thumb, NOT authoritatively sourced.
- * The real relationship is patch-dependent (BSG has changed ADS scaling across
- * wipes) and is best verified in-game with a 360° test on a fixed reference.
- * Treat the √2 target as a starting point, not gospel.
- */
-export const ADS_ONE_TO_ONE_COEFFICIENT = Math.SQRT2;
-
-/** Default relative tolerance for calling a measured ADS value "1:1". */
-export const ADS_ONE_TO_ONE_TOLERANCE = 0.05;
-
-/** Pure 1:1 target: hipfire × √2. */
-export function adsOneToOne(hipfire: number): number {
-  return hipfire * ADS_ONE_TO_ONE_COEFFICIENT;
-}
-
-/** Is `ads` within `tolerance` (relative) of the 1:1 target for `hipfire`? */
-export function adsMatchesOneToOne(
-  hipfire: number,
-  ads: number,
-  tolerance: number = ADS_ONE_TO_ONE_TOLERANCE,
-): boolean {
-  if (!(hipfire > 0) || !(ads > 0)) return false;
-  const target = adsOneToOne(hipfire);
-  return Math.abs(ads - target) / target <= tolerance;
-}
-
 export interface SensitivityReadout {
   /** Control.MouseSensitivity — hipfire. */
   hipfire?: number;
@@ -155,33 +121,29 @@ export interface SensitivityReadout {
   ads?: number;
   /** Control.OpticSensitivity — scoped. */
   optic?: number;
-  /** hipfire × √2 — the 1:1 target, when hipfire is known. */
-  oneToOneTarget?: number;
+  /** Game.FieldOfView — Tarkov vertical FOV. */
+  baseFov?: number;
   /** ads / hipfire, when both are known. */
   ratio?: number;
-  /** true when ads ≈ hipfire × √2 within tolerance. */
-  matchesOneToOne: boolean;
 }
 
 function numOf(v: SettingValue | undefined): number | undefined {
   return typeof v === "number" ? v : undefined;
 }
 
-/** Read the mouse sensitivity block from Control.ini and compute the 1:1 view. */
+/** Read raw mouse sensitivity and FOV values without inferring a match model. */
 export function readSensitivity(settings: EftSettings): SensitivityReadout {
   const hipfire = numOf(getSetting(settings, "Control.MouseSensitivity"));
   const ads = numOf(getSetting(settings, "Control.MouseAimingSensitivity"));
   const optic = numOf(getSetting(settings, "Control.OpticSensitivity"));
-  const out: SensitivityReadout = { matchesOneToOne: false };
-  if (hipfire !== undefined) {
-    out.hipfire = hipfire;
-    out.oneToOneTarget = adsOneToOne(hipfire);
-  }
+  const baseFov = numOf(getSetting(settings, "Game.FieldOfView"));
+  const out: SensitivityReadout = {};
+  if (hipfire !== undefined) out.hipfire = hipfire;
   if (ads !== undefined) out.ads = ads;
   if (optic !== undefined) out.optic = optic;
+  if (baseFov !== undefined) out.baseFov = baseFov;
   if (hipfire !== undefined && ads !== undefined) {
     if (hipfire > 0) out.ratio = ads / hipfire;
-    out.matchesOneToOne = adsMatchesOneToOne(hipfire, ads);
   }
   return out;
 }
@@ -191,7 +153,7 @@ export function readSensitivity(settings: EftSettings): SensitivityReadout {
 export interface AuditResult {
   /** Meta divergences, prioritized high → low severity. */
   findings: AuditFinding[];
-  /** On-meta green checks (including a 1:1-ADS confirmation when applicable). */
+  /** On-meta green checks. */
   confirmations: AuditConfirmation[];
   sensitivity: SensitivityReadout;
 }
@@ -224,14 +186,5 @@ export function auditConfig(settings: EftSettings): AuditResult {
   // ADS reconciliation: a 1.42× ADS is intentional 1:1, so it is a green check,
   // never a finding (and META_PROFILE structurally omits the mouse key anyway).
   const sensitivity = readSensitivity(settings);
-  if (sensitivity.matchesOneToOne && sensitivity.ads !== undefined && sensitivity.hipfire !== undefined) {
-    confirmations.push({
-      key: "Control.MouseAimingSensitivity",
-      label: "ADS 1:1 (√2)",
-      current: sensitivity.ads,
-      why: `ADS ${sensitivity.ads} ≈ hipfire ${sensitivity.hipfire} × 1.42 — intentional 1:1 / true-aim, not an outlier.`,
-    });
-  }
-
   return { findings, confirmations, sensitivity };
 }

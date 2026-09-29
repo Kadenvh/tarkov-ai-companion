@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { buildApp } from "./app.js";
-import { defaultDataDir, loadConfig, resolveLogsDir, resolveNetwork, servicePort, watchDisabled, LOCAL_HOSTS } from "./config.js";
+import { buildExperimentIngestApp, type ExperimentTlsOptions } from "./experiment-ingest.js";
+import { defaultDataDir, loadConfig, resolveLogsDir, resolveNetwork, resolveTelemetryConfig, servicePort, watchDisabled, LOCAL_HOSTS } from "./config.js";
 import { DEFAULT_HORIZON } from "./plan.js";
 
 /**
@@ -15,7 +17,8 @@ async function main(): Promise<void> {
   const watch = !watchDisabled();
 
   const logsDir = resolveLogsDir(config);
-  const app = await buildApp({ dataDir, config, watch, logger: false, ...(logsDir ? { logsDir } : {}) });
+  const telemetry = resolveTelemetryConfig(config);
+  const app = await buildApp({ dataDir, config, watch, logger: false, experimentIngestConfigured: telemetry !== null, ...(logsDir ? { logsDir } : {}) });
   const rt = app.tac;
 
   console.log(`[config]      ${dataDir} — active profile ${config.activeProfile}`);
@@ -51,14 +54,26 @@ async function main(): Promise<void> {
     console.log(`[http]        listening on http://127.0.0.1:${port} (REST + /ws) — local-only`);
   }
 
+  let experimentApp: ReturnType<typeof buildExperimentIngestApp> | null = null;
+  if (telemetry) {
+    const tls: ExperimentTlsOptions = {
+      key: readFileSync(telemetry.tlsKey), cert: readFileSync(telemetry.tlsCert), ca: readFileSync(telemetry.tlsCa),
+      heroFingerprint256: telemetry.heroFingerprint,
+    };
+    experimentApp = buildExperimentIngestApp(rt, tls);
+    await experimentApp.listen({ port: telemetry.port, host: telemetry.bind });
+    console.log(`[telemetry]   mTLS ingest listening on ${telemetry.bind}:${telemetry.port}; paired HERO certificate only`);
+  } else {
+    console.log("[telemetry]   dual-PC ingest disabled until mTLS pairing is configured");
+  }
+
   let closing = false;
   const shutdown = (signal: string): void => {
     if (closing) return;
     closing = true;
     console.log(`[shutdown]    ${signal} — stopping watchers, closing DB and server`);
     // app.close() runs the onClose hook -> rt.close() (watchers, planner, metrics, DB)
-    app
-      .close()
+    Promise.all([experimentApp?.close(), app.close()])
       .then(() => process.exit(0))
       .catch((err) => {
         console.error("[shutdown]    error:", err);

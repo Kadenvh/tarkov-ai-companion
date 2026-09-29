@@ -12,6 +12,7 @@ export const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "../../../..");
  */
 export const SNAPSHOT_DIR = join(REPO_ROOT, "data", "snapshots");
 export const STORY_DIR = join(REPO_ROOT, "data", "story");
+export const OVERLAY_DIR = join(REPO_ROOT, "data", "overlay");
 export const DATA_LOCAL_DIR = join(REPO_ROOT, "data", "local");
 
 /**
@@ -23,6 +24,7 @@ export const DATA_LOCAL_DIR = join(REPO_ROOT, "data", "local");
  *
  *   TAC_SNAPSHOT_DIR  snapshots root   (default <REPO_ROOT>/data/snapshots)
  *   TAC_STORY_DIR     story dataset    (default <REPO_ROOT>/data/story)
+ *   TAC_OVERLAY_DIR   pinned overlay   (default <REPO_ROOT>/data/overlay)
  *   TAC_DATA_DIR      writable local   (default <REPO_ROOT>/data/local)
  */
 
@@ -34,6 +36,11 @@ export function snapshotDir(): string {
 /** Story dataset dir — `TAC_STORY_DIR` override (read-only in the packaged app). */
 export function storyDir(): string {
   return process.env["TAC_STORY_DIR"] ?? STORY_DIR;
+}
+
+/** Pinned progression overlay — `TAC_OVERLAY_DIR` override. */
+export function overlayDir(): string {
+  return process.env["TAC_OVERLAY_DIR"] ?? OVERLAY_DIR;
 }
 
 /** Writable data-local root (config.json + profiles/*.sqlite) — `TAC_DATA_DIR` override. */

@@ -1,0 +1,162 @@
+==Objectives==
+* Obtain [[Hideout#Modules|Intelligence Center]] level 1
+* Talk to Mr. Kerman
+* Wait for Mr. Kerman to reach out
+* Talk to [[Prapor]]
+* Talk to Mr. Kerman
+'''If the [[Armored case]] was given to [[Prapor]] in [[Falling Skies]]'''
+* Locate the camp of Prapor's people on [[Lighthouse]]
+* Find any [[Note from Prapor's men|clues]] about Prapor's people's intentions
+* Talk to Mr. Kerman
+* Talk to [[Lightkeeper]]
+* Gain access to [[Lightkeeper]]
+* Stay on good terms with [[Lightkeeper]]
+* Obtain 3 [[TerraGroup "Blue Folders" materials]]
+* Bring the found [[TerraGroup "Blue Folders" materials|items]] to [[Lightkeeper]]
+* Launch a yellow signal flare in front of ULTRA's main entrance on [[Interchange]]
+* Eliminate any 15 targets in one raid on [[Interchange]]
+* Talk to [[Lightkeeper]]
+'''Once you have the case'''
+* Unlock the [[Armored case|armored case]]
+* Obtain the [[Kruglov's RFID keycard|"Ticket"]]
+* Ask [[Mechanic]] for help
+* Obtain the [[Experimental signal jammer]]
+** (''Optional'') Gain access to [[The Lab]]
+** (''Optional'') Obtain the [[TerraGroup Labs access keycard]]
+* Use the [[Experimental signal jammer]] to unlock the [[Armored case|case]]
+* Read the [[RFID card manual|instructions]] from the [[Armored case|armored case]]
+* Contact Mr. Kerman
+===If you accept Mr. Kerman's offer===
+* Accept Mr. Kerman's offer
+* Activate the [[Kruglov's RFID keycard|RFID card]] from the case
+** (''Optional'') Obtain [[Hideout#Modules|Solar Power]] level 1
+** (''Optional'') Obtain a [[Blank RFID keycard]]
+* Obtain the [[TerraGroup Labs master keycard|Laboratory master pass]]
+* Use the [[TerraGroup Labs master keycard|Laboratory master pass]] to activate [[Kruglov's RFID keycard|Kruglov's keycard]]
+** (''Optional'') Gain access to [[The Lab]]
+* Obtain an [[RFID keycard encryption device|RFID card encryption device]]
+* Talk to Mr. Kerman
+* Talk to [[Mechanic]]
+* Wait for a response from [[Mechanic]]
+* Hand over 40 [[Physical Bitcoin]]s to [[Mechanic]]
+** (''Optional'') Obtain [[Hideout#Modules|Bitcoin Farm]] level 1
+** (''Optional'') Obtain 40 [[Physical Bitcoin]]s to pay for Elektronik's services
+* Collect the [[RFID keycard encryption device|RFID card encryption device]] to activate [[Kruglov's RFID keycard|Kruglov's keycard]]
+** (''Optional'') Gain access to [[Streets of Tarkov]]
+** (''Optional'') Access [[Cardinal apartment key|Kruglov's apartment]] on [[Streets of Tarkov]]
+* Arrive at the entrance pathway to the port [[Terminal]]
+* Swipe the keycard at the intercom reader
+===If you refuse Mr. Kerman's offer===
+* Arrive at the entrance pathway to the port [[Terminal]]
+* Swipe the [[Activated Kruglov's RFID keycard|keycard]] at the intercom reader
+* Talk to [[Prapor]]
+'''If you gave the [[Armored case]] to [[Prapor]] in [[Falling Skies]]'''
+* Hand over the cash to [[Prapor]]
+** (''Optional'') Collect the required amount in RUB: 300,000,000
+'''If you kept the [[Armored case]] from [[Prapor]] in [[Falling Skies]]'''
+* Hand over the cash to [[Prapor]]
+** (''Optional'') Collect the required amount in RUB: 500,000,000
+* Complete all [[Prapor]]'s tasks in time
+** Convert the evidence folders to digital format and save them to an [[SSD with TerraGroup evidence|SSD]]
+*** (''Optional'') Obtain the item: [[Folder with TerraGroup Labs evidence (Reports)]]
+*** (''Optional'') Obtain the item: [[Folder with TerraGroup evidence (Staff)]]
+*** (''Optional'') Obtain the item: [[Folder with TerraGroup Labs evidence (Developments)]]
+*** (''Optional'') Obtain the item: [[Folder with TerraGroup evidence (Finances)]]
+** Eliminate any 50 targets on [[Streets of Tarkov]]
+** Eliminate 4 PMC operatives in one raid
+* Report to [[Prapor]]
+'''Only if you fail to complete [[Prapor]]'s tasks in time'''
+* Hand over [[Secure container Kappa]] to [[Prapor]]
+===If you accept Mr. Kerman's offer and agree to find evidence on TerraGroup===
+* Talk to Mr. Kerman
+* Agree to find dirt on TerraGroup for Mr. Kerman
+* Obtain [[Hideout#Modules|Intelligence Center]] level 3
+'''If player failed to obtain the major evidence from [[They Are Already Here]]'''
+* Don't waste the second chance from Mr. Kerman
+'''If player received the major evidence from [[They Are Already Here]]'''
+* Deliver the 8 major TerraGroup evidence to Mr. Kerman
+** (Optional) Deliver the 36 minor TerraGroup evidence to Mr. Kerman
+* Negotiate with Mr. Kerman
+* Confirm with Mr. Kerman that all the evidence has been delivered
+* Wait for Mr. Kerman's trusted contact to get in touch
+* Talk to [[Fence]]
+* Reach 4.0 reputation with [[Fence]]
+* Complete [[Fence]]'s assignments
+* Keep the standing with [[Fence]] above 4.0
+* Extract through the Friendship Bridge (Co-Op) on [[Woods]]
+* Extract through the Scav Lands (Co-Op) on [[Reserve]]
+* Reach 0.4 standing with [[BTR Driver]]
+* Tell [[Fence]] that the assignment is complete
+* Obtain [[Hideout#Modules|Solar Power]] level 1
+===If you accept Mr. Kerman's offer and agree to find evidence on TerraGroup, but refuse to hand in more than 2 major evidence===
+* Ask the traders how to leave Tarkov
+* Hand over the [[Military flash drive with topographic intel|military flash drive with compiled data]] to [[Lightkeeper]]
+** (Optional) Record the compiled data to a [[Military flash drive with topographic intel|military flash drive]]
+** (Optional) Obtain the [[Lighthouse topographic intel maps|topographic intel documents]] on [[Lighthouse]]
+** (Optional) Obtain the [[Nature reserve topographic intel maps|topographic intel documents]] on [[Woods]]
+** (Optional) Obtain the [[Customs topographic intel maps|topographic intel documents]] on [[Customs]]
+** (Optional) Obtain the [[City topographic intel maps|topographic intel documents]] on [[Ground Zero]]
+** (Optional) Obtain the [[Factory plant topographic intel maps|topographic intel documents]] on [[Factory]]
+* Eliminate 30 PMCs on [[Woods]]
+* Hand over 100 PMC [[Dogtag|dogtags]] to [[Lightkeeper]]
+** (Optional) Obtain 100 PMC [[Dogtag|dogtags]]
+* Stash the [[Sacred Amulet from room 314|first amulet]] in the [[Shared bedroom marked key|marked room]] on [[Lighthouse]]
+** (Optional) Obtain the [[Sacred Amulet from room 314|amulet]] from the [[Dorm room 314 marked key|marked room]] on [[Customs]]
+* Stash the [[Sacred Amulet from the mysterious room|second amulet]] in the [[Shared bedroom marked key|marked room]] on [[Lighthouse]]
+** (Optional) Obtain the [[Sacred Amulet from the mysterious room|amulet]] from the [[Abandoned factory marked key|first marked room]] on [[Streets of Tarkov]]
+* Stash the [[Sacred Amulet from the abandoned factory|third amulet]] in the [[Shared bedroom marked key|marked room]] on [[Lighthouse]]
+** (Optional) Obtain the [[Sacred Amulet from the abandoned factory|amulet]] from the [[Mysterious room marked key|second marked room]] on [[Streets of Tarkov]]
+* Stash the [[Sacred Amulet from RB-VO|fourth amulet]] in the [[Shared bedroom marked key|marked room]] on [[Lighthouse]]
+** (Optional) Obtain the [[Sacred Amulet from RB-VO|amulet]] from the [[RB-VO marked key|first marked room]] on [[Reserve]]
+* Stash the [[Sacred Amulet from RB-PKPM|fifth amulet]] in the [[Shared bedroom marked key|marked room]] on [[Lighthouse]]
+** (Optional) Obtain the [[Sacred Amulet from RB-PKPM|amulet]] from the [[RB-PKPM marked key|second marked room]] on [[Reserve]]
+* Stash the [[Sacred Amulet from RB-BK|sixth amulet]] in the [[Shared bedroom marked key|marked room]] on [[Lighthouse]]
+** (Optional) Obtain the [[Sacred Amulet from RB-BK|amulet]] from the [[RB-BK marked key|third marked room]] on [[Reserve]]
+* Report to [[Lightkeeper]]
+===If you accept Mr. Kerman's offer and refuse to find evidence on TerraGroup===
+* Talk to Mr. Kerman
+* Ask the traders how to leave Tarkov
+'''If you kept the [[Armored case]] from [[Prapor]] in [[Falling Skies]]'''
+* Complete [[Prapor]]'s tasks
+** Hand over any military or advanced electronics to [[Prapor]]
+*** (Optional) Obtain any 50 military or advanced electronics
+** Hand over [[Secure container Theta]], [[Secure container Epsilon|Epsilon]] or [[Secure container Kappa|Kappa]] to [[Prapor]]
+*** (Optional) Obtain [[Secure container Kappa]]
+*** (Optional) Obtain [[Secure container Epsilon]]
+*** (Optional) Obtain [[Secure container Theta]]
+** Hand over 40 weapon and armor repair kits to [[Prapor]]
+*** (Optional) Obtain 40 weapon and armor repair kits with full durability
+'''After the completion of [[Prapor]]'s tasks OR if you gave the [[Armored case]] to [[Prapor]] in [[Falling Skies]]'''
+* Hand over [[Case with dangerous cargo]] to [[Prapor]]
+** (Optional) Locate and obtain the [[Case with dangerous cargo]]
+* Report to [[Prapor]]
+* Hand over 1,000,000 [[Dollars]] to [[Prapor]]
+** (Optional) Collect the required amount in USD: 1,000,000
+* Wait for the info from [[Prapor]]
+* Collect the [[Flash drive with Prapor's hash codes|updated hash codes]] from [[Prapor]]
+* Obtain [[Hideout#Modules|Solar Power]] level 1
+===Identical for all endings===
+* Arrive at the entrance pathway to the port [[Terminal]]
+** (''Optional'') Bring the [[Reprogrammed RFID keycard with Mr. Kerman's hash codes]]
+** (''Optional'') Bring the [[Reprogrammed RFID keycard with Prapor's hash codes]]
+** (''Optional'') Bring the [[RFID keycard with unknown name]]
+** (''Optional'') Bring the [[Prapor's letter for the port checkpoint]]
+* Swipe the keycard at the intercom reader
+* Access the port [[Terminal]]
+** (''Optional'') Bring the [[Secure container Alpha-1 with TerraGroup evidence]]
+* Pass the security check
+* Escape from Tarkov
+** (''Optional'') Locate the [[Armory key|armory]] with the confiscated equipment
+** (''Optional'') Retrieve the [[Secure container Alpha-1 with TerraGroup evidence|Secure container Alpha-1]]
+** (''Optional'') Obtain the [[Black Division keycard|keycard]] to unlock the service passage
+** (''Optional'') Locate the exit leading to the Terminal loading zone
+** (''Optional'') Unlock the service passage inside the seaport building
+** (''Optional'') Access the Terminal loading zone
+** (''Optional'') Locate the way into the fuel depot
+** (''Optional'') Figure out how to restore power to the pumping station
+** (''Optional'') Obtain the [[Electrical panel layout|diagram]] of the electrical panels
+** (''Optional'') Drain the water in the pumping station
+** (''Optional'') Obtain the [[Pier door key|key]] to the gate blocking the road to the pier
+** (''Optional'') Locate the exit leading to the pier
+** (''Optional'') Reach the evacuation area at the pier
+==Guide==

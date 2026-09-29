@@ -267,7 +267,7 @@ function tsToMs(ts: string | undefined, now: () => number): number {
 }
 
 function normalizeMode(mode: string | null | undefined): GameMode | null {
-  return mode === "regular" || mode === "pve" ? mode : null;
+  return mode === "regular" || mode === "pve" || mode === "pvp-season" ? mode : null;
 }
 
 function saleLine(itemName: string | undefined, amount: number | undefined): string {

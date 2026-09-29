@@ -106,6 +106,12 @@ Since v1.1 the product was reframed as **"The Coach"** — proactive, not passiv
 
 - **Sources (`@tac/sources`, M10)** — one disciplined client fronting the DATA PLANE: cache-first TTL + conditional 304s, a quota ledger, retry/backoff, and a live status surface (`GET /api/sources/status`, WS `source.status`). **TarkovTracker-read pivot:** since the user runs TarkovMonitor→TarkovTracker, TT is *read* as the live progress source (GP scope), not written — so the STATE PLANE's log watcher becomes enrichment (objective counts, perf, story) rather than a competing writer, and we never contend on TT's shared 100/day write quota.
 - **Connectors (`@tac/connectors`, M9)** — a sibling I/O layer for the user's *local* tools, capability-first (`game-config`, `keyboard-actuation`, `audio-mix`, `gpu-3d-profile`, `perf-telemetry`, `manual-capture`). Registration refuses anything above T1; reads default-on, writes opt-in + reversible (backup-first, game-closed). Generalizes the old hard-wired M6 environment adapters and is the plugin seam for the H3 community track. Provenance-tagged readings feed config↔outcome attribution (M6.3).
+- **Dual-PC experiment plane (M6.5)** — cross-profile evidence uses a dedicated
+  global SQLite WAL store. HERO will own local sampling, aggregation, privacy
+  transforms, bounded spooling, and outbound transport; ZOE owns paired mTLS
+  acceptance, durable idempotency, analysis, and UI. The normal Companion API
+  never becomes a remote-management channel, and mapped drives are not a
+  telemetry transport.
 - **Desktop shell (`apps/desktop`, M11)** — Electron packaging: one installable Windows app (`.exe`/`.msi`) whose main process spawns the existing service+agent as sidecars and renders the service's own web UI. The AI PLANE is now framed as *coaching* (plan → debrief → speak up when a choice matters), fed by connector/source provenance.
 - **Stream Deck (`apps/streamdeck`, M11.4)** — an official Elgato SDK plugin
   talks only to Electron's `127.0.0.1:3140` control bridge. The bridge owns
@@ -177,6 +183,27 @@ The closed preparation loop is:
 Preparation state is local SQLite metadata scoped to the active profile.
 TarkovTracker and TarkovMonitor remain untouched; market and craft facts stay
 derived from the tarkov.dev snapshot.
+
+Raid Preparation now also projects incomplete ordinary-task objectives by map.
+The projection is derived on request from the same canonical graph and profile
+state: it does not copy or independently edit tasks. Objectives naming multiple
+maps intentionally appear in every matching bucket. Story next steps remain a
+separate Wiki-backed projection above it because story progress is manual and is
+not exposed by TarkovTracker's public progress API.
+
+Manual story progress is stored in `meta.storyProgress`. Every changed write is
+an atomic transaction that snapshots the prior document to
+`story_progress_history` and retains 200 versions. Browser storage is only an
+optimistic fallback. Curated route definitions may change with reviewed Wiki
+evidence, but a data refresh cannot delete the player's recorded stage/decision
+document. Ending customization is a non-mutating route preview: it identifies
+conflicts with recorded choices instead of rewriting history.
+
+The Tasks workspace remains the canonical task inspection surface. Future
+editing uses an overlay model: upstream tasks remain immutable; local tasks and
+annotations carry provenance, LL/Essential classification, objectives, maps,
+and validated dependency links. This prevents a refresh from destroying user
+work and keeps manual additions distinguishable from sourced facts.
 
 Forward work and acceptance criteria live only in [SPEC.md §4](../SPEC.md).
 

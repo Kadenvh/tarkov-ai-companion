@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DATA_LOCAL_DIR,
+  OVERLAY_DIR,
   SNAPSHOT_DIR,
   STORY_DIR,
   dataLocalDir,
+  overlayDir,
   snapshotDir,
   storyDir,
 } from "../src/paths.js";
@@ -14,7 +16,7 @@ import {
  * dev constant — the fallback is what dev + the existing suites exercise.
  */
 
-const ENV_KEYS = ["TAC_SNAPSHOT_DIR", "TAC_STORY_DIR", "TAC_DATA_DIR"] as const;
+const ENV_KEYS = ["TAC_SNAPSHOT_DIR", "TAC_STORY_DIR", "TAC_OVERLAY_DIR", "TAC_DATA_DIR"] as const;
 
 afterEach(() => {
   for (const k of ENV_KEYS) delete process.env[k];
@@ -25,6 +27,7 @@ describe("data-dir resolution", () => {
     for (const k of ENV_KEYS) delete process.env[k];
     expect(snapshotDir()).toBe(SNAPSHOT_DIR);
     expect(storyDir()).toBe(STORY_DIR);
+    expect(overlayDir()).toBe(OVERLAY_DIR);
     expect(dataLocalDir()).toBe(DATA_LOCAL_DIR);
   });
 
@@ -39,6 +42,12 @@ describe("data-dir resolution", () => {
   it("storyDir honours TAC_STORY_DIR", () => {
     process.env["TAC_STORY_DIR"] = "C:/app/resources/data/story";
     expect(storyDir()).toBe("C:/app/resources/data/story");
+    expect(snapshotDir()).toBe(SNAPSHOT_DIR);
+  });
+
+  it("overlayDir honours TAC_OVERLAY_DIR", () => {
+    process.env["TAC_OVERLAY_DIR"] = "C:/app/resources/data/overlay";
+    expect(overlayDir()).toBe("C:/app/resources/data/overlay");
     expect(snapshotDir()).toBe(SNAPSHOT_DIR);
   });
 

@@ -77,7 +77,7 @@ interface RawAmmoItem {
  * Build the full ammo table from a snapshot. Bullets and buckshot only —
  * grenade/flashbang rounds have no pen-tier meaning.
  */
-export function buildAmmoTable(mode: GameMode = "regular", ref: SnapshotRef = latestSnapshot()): AmmoEntry[] {
+export function buildAmmoTable(mode: GameMode = "regular", ref: SnapshotRef = latestSnapshot(mode)): AmmoEntry[] {
   const raw = loadRaw(ref, mode, "items") as { items: Record<string, RawAmmoItem> };
   const strings = loadStrings(ref, mode, "items");
   const entries: AmmoEntry[] = [];

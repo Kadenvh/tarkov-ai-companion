@@ -15,3 +15,4 @@ export * from "./logs/raids.js";
 export * from "./logs/discover.js";
 export * from "./logs/tail.js";
 export * from "./logs/watcher.js";
+export * from "./telemetry-experiment.js";

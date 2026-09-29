@@ -20,6 +20,7 @@ export const TraderRequirement = z
     value: z.number().optional(),
   })
   .passthrough();
+export type TraderRequirement = z.infer<typeof TraderRequirement>;
 
 const Objective = z
   .object({

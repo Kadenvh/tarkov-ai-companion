@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { ENDPOINTS, fetchJson } from "../api.js";
 import { snapshotDir, detectGameVersion } from "../paths.js";
 
-const MODES = ["regular", "pve"] as const;
+const MODES = ["regular", "pve", "pvp-season"] as const;
 const LANG = "en";
 
 const version = process.argv[2] ?? detectGameVersion();

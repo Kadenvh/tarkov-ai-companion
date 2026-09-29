@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "overlayVersion": "1.80",
+  "observedAt": "2026-08-17T05:38:35.223Z",
+  "source": "https://escapefromtarkov.fandom.com/api.php",
+  "chapters": {
+    "tour": { "revisionId": 354663, "canonicalObjectives": 43, "wikiObjectives": 38, "coveragePercent": 83.7, "wikiCoveragePercent": 94.7, "verified": true },
+    "falling-skies": { "revisionId": 354664, "canonicalObjectives": 29, "wikiObjectives": 20, "coveragePercent": 58.6, "wikiCoveragePercent": 85, "verified": true },
+    "batya": { "revisionId": 354818, "canonicalObjectives": 59, "wikiObjectives": 47, "coveragePercent": 78, "wikiCoveragePercent": 97.9, "verified": true },
+    "the-unheard": { "revisionId": 354657, "canonicalObjectives": 35, "wikiObjectives": 29, "coveragePercent": 82.9, "wikiCoveragePercent": 100, "verified": true },
+    "blue-fire": { "revisionId": 354667, "canonicalObjectives": 11, "wikiObjectives": 11, "coveragePercent": 90.9, "wikiCoveragePercent": 90.9, "verified": true },
+    "they-are-already-here": { "revisionId": 354658, "canonicalObjectives": 39, "wikiObjectives": 35, "coveragePercent": 87.2, "wikiCoveragePercent": 97.1, "verified": true },
+    "accidental-witness": { "revisionId": 354656, "canonicalObjectives": 29, "wikiObjectives": 29, "coveragePercent": 100, "wikiCoveragePercent": 100, "verified": true },
+    "the-labyrinth": { "revisionId": 354665, "canonicalObjectives": 16, "wikiObjectives": 16, "coveragePercent": 100, "wikiCoveragePercent": 100, "verified": true },
+    "the-ticket": { "revisionId": 346748, "canonicalObjectives": 145, "wikiObjectives": 145, "coveragePercent": 100, "wikiCoveragePercent": 100, "verified": true },
+    "boreas": { "revisionId": 354668, "canonicalObjectives": 83, "wikiObjectives": 91, "coveragePercent": 83.1, "wikiCoveragePercent": 75.8, "verified": true }
+  },
+  "facts": {
+    "endings": { "revisionId": 347628, "verified": true, "values": ["savior", "survivor", "fallen", "debtor"] },
+    "prestige": { "revisionId": 346288, "verified": true, "levels": 6 },
+    "networkProviderUnlocks": { "revisionId": 352642, "verified": true, "chapterIds": ["batya", "the-ticket"], "taskId": "625d6ff5ddc94657c21a1625", "semantics": "any" }
+  },
+  "objectiveCorrections": {
+    "68cd008705dec39938e316d1": { "optional": true, "chapterId": "tour", "reason": "Wiki nests Find 5 PMC dogtags in raid under the optional marker." },
+    "68b83ecbe7204965a7265865": { "optional": true, "chapterId": "falling-skies", "reason": "Wiki marks the Therapist SUV-details handover optional." },
+    "69bbfae89ce356593c0e2f41": { "optional": false, "chapterId": "boreas", "reason": "Wiki lists reaching the engine room as required." },
+    "68e8d86c4164b921197ef0af": { "optional": false, "chapterId": "blue-fire", "maps": ["Streets of Tarkov"], "hint": "Pick up and listen to all three audio tapes inside the Rus Post office.", "reason": "Wiki places the Rus Post office and all three audio tapes on Streets of Tarkov." },
+    "68e8d8c79a957773413b115f": { "optional": false, "chapterId": "blue-fire", "maps": ["Streets of Tarkov"], "hint": "The car is in front of the post office; its key is beside the back-right wheel.", "reason": "Wiki places the Rus Post car in front of the post office on Streets of Tarkov." },
+    "68e8da01fdb6719b81d22ab9": { "optional": false, "chapterId": "blue-fire", "maps": ["Streets of Tarkov"], "hint": "Unlock the back of the Rus Post car, pick up the Item 1156 specification, and read it.", "reason": "Wiki places the Item 1156 specification inside the Rus Post car on Streets of Tarkov." }
+  },
+  "pinnedChapterSources": {
+    "the-ticket": { "file": "the-ticket-346748.wiki", "revisionId": 346748 }
+  },
+  "blockers": []
+}

@@ -113,6 +113,12 @@ CREATE TABLE IF NOT EXISTS progress_snapshot (
   progress TEXT NOT NULL,
   receipt TEXT);
 CREATE INDEX IF NOT EXISTS idx_progress_snapshot_ts ON progress_snapshot(ts);
+CREATE TABLE IF NOT EXISTS story_progress_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  progress TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_story_progress_history_ts ON story_progress_history(ts);
 `;
 
 function ensureColumn(db: DatabaseSync, table: string, column: string, ddl: string): void {

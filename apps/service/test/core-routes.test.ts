@@ -175,13 +175,13 @@ describe("core routes (CONTRACTS §5.1)", () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/state/import/tarkovtracker",
-      payload: { token: "tt-token" },
+      payload: { token: "PVP_test-token" },
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ ok: true, tasks: 1, objectives: 1, hideoutModules: 1, level: 17 });
     expect(app.tac.store.level).toBe(17);
     expect(app.tac.store.faction).toBe("BEAR");
-    expect(app.tac.config.tarkovTrackerToken).toBe("tt-token");
+    expect(app.tac.config.tarkovTrackerTokens?.regular).toBe("PVP_test-token");
   });
 
   it("POST /api/state/import/tarkovtracker 502s when the tracker is unreachable", async () => {
@@ -193,7 +193,7 @@ describe("core routes (CONTRACTS §5.1)", () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/state/import/tarkovtracker",
-      payload: { token: "tt" },
+      payload: { token: "PVP_unreachable" },
     });
     expect(res.statusCode).toBe(502);
   });
@@ -204,12 +204,33 @@ describe("core routes (CONTRACTS §5.1)", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.dataset.endings).toHaveLength(4);
+    expect(body.dataset.chapters.flatMap((chapter: { stages: unknown[] }) => chapter.stages)).toHaveLength(489);
     expect(body.player.chapters.length).toBeGreaterThan(0);
     expect(body.player.chapters[0]).toMatchObject({ status: "not-started" });
+    expect(body.player.chapters.find((chapter: { chapterId: string }) => chapter.chapterId === "the-ticket"))
+      .toMatchObject({ status: "not-started", evidenceRevisionId: 346748 });
+    expect(body.player.blockers).toEqual([]);
     expect(body.player.endings.possible).toHaveLength(4);
   });
 
-  it("POST /api/story/progress persists stages/decisions and updates reachability", async () => {
+  it("rejects unknown story ids without persisting them", async () => {
+    const app = await testApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/story/progress",
+      payload: { stages: { unknown: true }, decisions: { unknown: "option" } },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({
+      invalidStageIds: ["unknown"],
+      invalidDecisions: [{ decisionId: "unknown", optionId: "option" }],
+    });
+    const after = (await app.inject({ method: "GET", url: "/api/story" })).json();
+    expect(after.player.stages).toEqual({});
+  });
+
+    it("POST /api/story/progress persists stages/decisions and updates reachability", async () => {
     const app = await testApp();
     const story = (await app.inject({ method: "GET", url: "/api/story" })).json();
     const chapter = story.dataset.chapters[0];
@@ -233,8 +254,24 @@ describe("core routes (CONTRACTS §5.1)", () => {
     expect(after.player.stages[stageId]).toBe(true);
     const first = after.player.chapters.find((c: { chapterId: string }) => c.chapterId === chapter.id);
     expect(first.status).not.toBe("not-started");
-    if (locking) expect(after.player.endings.possible.length).toBeLessThan(4);
-  });
+      if (locking) expect(after.player.endings.possible.length).toBeLessThan(4);
+      const history = (await app.inject({ method: "GET", url: "/api/story/history" })).json();
+      expect(history.history).toHaveLength(1);
+      expect(history.history[0]).toMatchObject({ reason: "manual-update", progress: { stages: {}, decisions: {} } });
+    });
+
+    it("POST /api/story/progress resets manual storyline state", async () => {
+      const app = await testApp();
+      const story = (await app.inject({ method: "GET", url: "/api/story" })).json();
+      const stageId = story.dataset.chapters[0].stages[0].id;
+      await app.inject({ method: "POST", url: "/api/story/progress", payload: { stages: { [stageId]: true } } });
+
+      const reset = await app.inject({ method: "POST", url: "/api/story/progress", payload: { reset: true } });
+      expect(reset.statusCode).toBe(200);
+      expect(reset.json()).toMatchObject({ stages: {}, decisions: {} });
+      const after = (await app.inject({ method: "GET", url: "/api/story" })).json();
+      expect(after.player.stages).toEqual({});
+    });
 
   it("GET /api/graph/summary counts kappa/LK remaining", async () => {
     const app = await testApp();

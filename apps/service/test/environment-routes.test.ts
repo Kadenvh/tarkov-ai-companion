@@ -89,6 +89,109 @@ describe("environment routes (CONTRACTS §5.4)", () => {
     for (const a of body.advice) expect(["on", "off"]).toContain(a.recommend);
   });
 
+  it("GET /api/environment/runtime exposes demand-gated monitoring overhead", async () => {
+    const app = await testApp();
+    const body = (await app.inject({ method: "GET", url: "/api/environment/runtime" })).json();
+    expect(body.service).toMatchObject({ pid: expect.any(Number), cpuPct: expect.any(Number), rssMiB: expect.any(Number) });
+    expect(body.telemetry).toMatchObject({ demandGated: true, intervalMs: 2000 });
+    expect(body.logSync).toMatchObject({ mode: "on-demand", pollIntervalMs: null });
+    expect(body.boundaries).toMatchObject({ scansRecordingShare: false, importsPresentMonOnDemand: true });
+    expect(body.experiment).toMatchObject({ ingestConfigured: false, transport: "outbound-HERO-to-ZOE-mTLS", port: 7443, zoeObserverRunning: false, records: 0 });
+  });
+
+  it("records experiment setup while keeping an unqualified baseline blocked", async () => {
+    const app = await testApp();
+    const before = (await app.inject({ method: "GET", url: "/api/environment/experiment" })).json();
+    expect(before).toMatchObject({ setup: null, baselineReady: false, blockers: expect.arrayContaining(["Experiment setup has not been recorded."]) });
+
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/environment/experiment/setup",
+      payload: {
+        baseline_gate: "UPDATES_IN_PROGRESS",
+        hero: {
+          bios_version: null,
+          nic_driver_version: null,
+          gamefirst_mode: "UNKNOWN",
+          gamefirst_profile: null,
+          gamefirst_policy_hash: null,
+          gamefirst_router_boost: null,
+          gamefirst_observer_qualified: null,
+        },
+        selected_regions: [],
+        zoe_mode: "COMPANION",
+        notes: "BIOS/LAN updates in progress; qualify GameFirst after the update.",
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      baselineReady: false,
+      setup: { baseline_gate: "UPDATES_IN_PROGRESS", hero: { gamefirst_mode: "UNKNOWN" } },
+      blockers: expect.arrayContaining([
+        "HERO BIOS/LAN updates are still in progress.",
+        "GameFirst operating mode is unverified.",
+        "HERO↔ZOE mTLS pairing is not configured.",
+      ]),
+    });
+  });
+
+  it("requires exact installed versions after the update gate is resolved", async () => {
+    const app = await testApp();
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/environment/experiment/setup",
+      payload: {
+        baseline_gate: "UPDATED_VERIFIED",
+        hero: {
+          bios_version: null,
+          nic_driver_version: null,
+          gamefirst_mode: "DORMANT",
+          gamefirst_profile: null,
+          gamefirst_policy_hash: null,
+          gamefirst_router_boost: false,
+          gamefirst_observer_qualified: null,
+        },
+        selected_regions: [],
+        zoe_mode: "COMPANION",
+        notes: "Post-reboot handoff; exact installed versions pending.",
+      },
+    });
+    expect(res.json()).toMatchObject({
+      baselineReady: false,
+      blockers: expect.arrayContaining([
+        "Exact HERO BIOS version has not been recorded.",
+        "Exact HERO NIC driver version has not been recorded.",
+      ]),
+    });
+  });
+
+  it("does not qualify a paired listener before HERO collector data arrives", async () => {
+    const app = await testApp({ experimentIngestConfigured: true });
+    const res = await app.inject({
+      method: "PUT",
+      url: "/api/environment/experiment/setup",
+      payload: {
+        baseline_gate: "UPDATED_VERIFIED",
+        hero: {
+          bios_version: "2402",
+          nic_driver_version: "1126.21.901.2024",
+          gamefirst_mode: "DORMANT",
+          gamefirst_profile: null,
+          gamefirst_policy_hash: null,
+          gamefirst_router_boost: false,
+          gamefirst_observer_qualified: null,
+        },
+        selected_regions: [],
+        zoe_mode: "COMPANION",
+        notes: "Pairing smoke test.",
+      },
+    });
+    expect(res.json()).toMatchObject({
+      baselineReady: false,
+      blockers: ["Paired transport is ready, but no HERO collector telemetry has been received."],
+    });
+  });
+
   it("POST /api/environment/perf/import ingests a PresentMon CSV; GET /api/environment/perf reads it back", async () => {
     const app = await testApp();
     const res = await app.inject({

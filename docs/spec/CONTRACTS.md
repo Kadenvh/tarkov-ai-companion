@@ -1,5 +1,5 @@
 # CONTRACTS — cross-package interface contract
-### v1.1 · 2026-08-03 · binding cross-package contract
+### v2.0 · 2026-08-16 · binding cross-package contract
 
 > Every package/app builder follows this document exactly. Where a SPEC-n doc and this file disagree, **this file wins** (update both if a change is negotiated). Conventions inherited from existing packages: ESM (`"type": "module"`), strict TS extending [tsconfig.base.json](../../tsconfig.base.json), `exports: { ".": "./src/index.ts" }` (no build step — tsx/vitest consume TS directly), zod at boundaries, vitest tests in `test/`, fixtures in `test/fixtures/`, risk tiers declared as `@tier T0..T4` JSDoc on modules that touch the environment.
 
@@ -24,31 +24,31 @@
 ### 1.1 Snapshot activation
 
 `data/snapshots/<version>/` is immutable staged world data. The single-line
-`data/snapshots/ACTIVE` file selects the snapshot consumed by default. The
+`data/snapshots/ACTIVE` file selects the snapshot consumed by default;
+`ACTIVE.<mode>` may independently select a validated mode-specific snapshot. The
 snapshot download command must not change that pointer. `snapshot:activate`
 must validate both `regular` and `pve` task graphs before replacing the pointer;
-an invalid or missing snapshot remains inactive. Callers may use an explicit
+the pinned overlay manifest must also list the candidate snapshot as compatible.
+An invalid, unrecognized, or missing snapshot remains inactive. Callers may use an explicit
 snapshot reference for diffs and tests without changing runtime.
 
-`GameMode` remains `regular | pve` — the world-data planes with snapshots and
-profile stores. `SessionMode` (`regular | pve | pvp-season | unknown`) is the
+`GameMode` is `regular | pve | pvp-season` — the world-data planes with
+snapshots and profile stores. `SessionMode` adds `unknown` as the
 log-observed identity plane: `Session mode: PvpSeason` (EFT 1.1) normalizes to
 `pvp-season` (matching json.tarkov.dev's seasonal gameMode identifier) and any
 unrecognized mode string normalizes to `unknown` — never to `regular`.
-Ingestion is windowed by `Session mode:` transitions; quest/flea/raid events in
-a `pvp-season`/`unknown` window are **quarantined**: counted (`PumpSummary.
-quarantined`, `BackfillResult.eventsQuarantined`), surfaced via the
-`session.quarantined` event, and never written into a GameMode profile store.
+Ingestion is windowed by `Session mode:` transitions. Events are applied only
+when their known mode matches the selected profile plane. Cross-mode and
+`unknown` windows are quarantined, counted (`PumpSummary.quarantined`,
+`BackfillResult.eventsQuarantined`), and surfaced via `session.quarantined`.
 A quarantined window also never sets the store's `profileId`.
 
 Profiles are plane-scoped (SPEC #11 first slice): each profile ingests ONLY
 its own plane's windows (`ProfileStore.sessionPlane`, from the key suffix —
 `main-regular`, `main-pve`, `main-pvp-season`) and quarantines everything
-else, in both directions. `pvp-season` is a **capture-only** plane: raids,
-quests, and pulses are journaled from logs into its own store, but planning
-routes (`/api/plan`, `/api/quartermaster`, `/api/foresight`, `/api/mission`)
-return `409 { error: "planning parked" }` and `/api/health` reports
-`planning: "parked"`.
+else, in both directions. `pvp-season` is a full planning plane backed by its
+own validated snapshot pin and mode-bound `SZN_` TarkovTracker projection.
+Only an unrecognized future plane reports `planning: "parked"`.
 
 **Progression regressions are quarantined, never mirrored.** Progression is
 monotonic in normal play, so an upstream read that reports *less* progress than
@@ -69,17 +69,81 @@ seasonal profile id, silently uncompleting real main-profile tasks; seasonal
 reuses identical task ids, so only the direction of travel is detectable.
 
 **Progression import is plane-scoped, enforced at every entry point.**
-TarkovTracker projects `regular`/`pve` progression only, and its API tokens are
-per-mode (`PVP_` / `PVE_`). Importing a projection onto the wrong plane writes
-another character's progression onto that profile, so it is refused by:
-`ProfileStore.importTarkovTracker` (throws `UnsupportedPlaneImportError` on a
-capture-only plane — the backstop no caller can bypass), `syncTarkovTracker`
-(the single sync path: `reason: "planning-parked" | "token-plane-mismatch"`),
-both `/api/state/{sync,import}/tarkovtracker` routes (409), and the scheduled
-read feed (never started on a capture-only plane). Gating only the scheduler is
-insufficient — the UI Sync button calls the on-demand route directly. Planning for the
-seasonal plane arrives only via a staged, validated seasonal snapshot —
-never by aliasing.
+TarkovTracker API tokens are per-mode (`PVP_` / `PVE_` / `SZN_`). Config keeps
+one token per plane so switching profiles cannot overwrite another mode's
+credential. Importing a projection onto the wrong plane is refused by the
+mode-prefix check before persistence and sync, both
+`/api/state/{sync,import}/tarkovtracker` routes (409 on mismatch), and the
+scheduled read feed's active-plane token selection. `ProfileStore` still fails
+closed for an `unknown` session plane. Seasonal planning uses only its staged,
+validated, mode-scoped snapshot—never the regular world. Progression reads and
+planning availability are independent.
+
+### 1.2 Progression knowledge contract
+
+The planner consumes a reconciled, versioned knowledge projection—not raw
+tarkov.dev rows and not Wiki prose. Merge order is deterministic:
+
+1. active tarkov.dev snapshot;
+2. pinned shared `tarkov-data-overlay` task corrections/additions;
+3. matching mode-specific overlay;
+4. locale strings;
+5. reviewed local exceptions only when accompanied by evidence and expiry.
+
+Entities join only inside their declared canonical namespace. Cross-plane
+relationships require an explicit source edge; matching names are never an
+identity rule. Every overridden planning field retains `{ source, version,
+retrievedAt, evidence? }` provenance. Disabled tasks cannot enter goal closure.
+Missing references, dependency cycles, or unbound plannable story objectives
+are promotion blockers. `auditProgressionKnowledge()` and
+`corepack pnpm knowledge:audit` are the machine-readable gate; map-null rows are
+reported as coverage, not automatically treated as defects because many tasks
+are legitimately location-agnostic.
+
+Wiki ingestion supplies validation, evidence, and gap filling through cached
+MediaWiki reads. It never silently overwrites the canonical projection at
+runtime. Any fact with unresolved source disagreement carries uncertainty and
+cannot be used as an invisible scoring advantage.
+
+`data/overlay/wiki-story-evidence.json` is the revision-pinned story validation
+receipt. `corepack pnpm wiki:story-audit` refreshes the comparison report but
+does not mutate this reviewed evidence automatically. A chapter marked
+`verified:false` evaluates to `blocked`; any ending or prestige goal depending
+on it carries a compiler blocker. Task-goal readiness is reported separately
+from ending and prestige readiness.
+
+The Ticket revision-pinned source is expanded into 145 canonical objectives.
+Stages may carry `conditions[]`; every condition must match the player's
+decision state for that route stage to apply. `endingIds[]` identifies every
+ending route that requires a stage, including shared pre-branch and Terminal
+objectives. Optional acquisition helpers never become required ending targets.
+
+Story is a separate canonical progression plane: current story quest IDs are
+not present in tarkov.dev's ordinary task endpoint. Overlay story objectives
+therefore retain their own IDs and owner quest (`sourceQuestId`, or the chapter
+quest for chapter-native objectives). They are not missing trader-task joins.
+Chapter requirements, mutual exclusions, and ending assignments form the story
+graph. `questUnlocks` are typed cross-plane edges into the ordinary task DAG.
+Multiple chapters unlocking the same task are one `any`/OR gate, with an
+evidence path retained for each edge. Unresolved target task IDs block goal
+planning; absent edges are never inferred from names or descriptions.
+
+`compileProgressionGoals()` preserves those namespaces in its receipt:
+`taskIds[]`, `storyTargets[]`, `storyAlternativeGates[]`, and ordered
+`prestigeStages[]`. Prestige stages are not flattened across future resets.
+Unknown endings, prestige levels beyond the pinned dataset, and missing
+prestige task references emit blockers. The service must evaluate player story
+state before persisting ending/prestige input and expose story requirements
+separately rather than treating story IDs as task IDs. Story requirements may
+appear in a critical-path receipt before they are schedulable as raids; the
+service must not invent map or constraint semantics to force them into
+`Plan.raids`.
+
+Filtering overlay-disabled tasks also removes and receipts stale prerequisite
+edges that still target those rows; leaving them would corrupt graph integrity,
+while silently retaining disabled tasks would make them executable. PvE prestige
+uses the documented regular prestige definition only as an explicit source
+fallback. Missing PvE prestige-task references remain blockers.
 
 ## 2. Cross-cutting decisions (recorded deviations)
 
@@ -180,6 +244,10 @@ CREATE TABLE IF NOT EXISTS connector_reading (
   source TEXT NOT NULL DEFAULT 'connector');  -- connector|manual
 CREATE INDEX IF NOT EXISTS idx_connector_reading_cap ON connector_reading(capability, captured_at);
 CREATE INDEX IF NOT EXISTS idx_connector_reading_hash ON connector_reading(settings_hash);
+CREATE TABLE IF NOT EXISTS story_progress_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,
+  reason TEXT NOT NULL, progress TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_story_progress_history_ts ON story_progress_history(ts);
 -- M10 sources quota ledger; persists the shared external-API budget across restarts
 -- (esp. TarkovTracker's 1000 reads / 100 writes per day, shared with the user's other tools).
 CREATE TABLE IF NOT EXISTS source_quota (
@@ -203,12 +271,92 @@ All routes JSON; zod-validated; errors `{ error: string }` with proper status.
 - `GET /api/state/progression-status` → TarkovTracker configuration/schedule state plus the latest reconciliation receipt (`authority`, `writeOwner`, timestamp, cache flag, applied counts, and local values superseded upstream)
 - `POST /api/state/manual` → partial updates `{ level?, faction?, prestige?, hideout?, traders?, tasks? }` (M2.6 quiz/manual)
 - `POST /api/state/import/tarkovtracker { token }` → seed from .org (M2.1/M2.7)
-- `GET /api/story` → story dataset + per-chapter player status
+- `GET /api/story` → reconciled story dataset + canonical player evaluation.
+  The evaluation includes chapter status (`not-started`, `in-progress`,
+  `complete`, or `blocked`), canonical completed objective/chapter IDs, invalid
+  IDs, unresolved route-decision count, Wiki evidence revisions, and blockers. Mutually exclusive story stages
+  form one required OR unit rather than an impossible all-branches requirement.
+- `POST /api/story/progress` validates stage and decision IDs against the active
+  reconciled story before writing; unknown IDs return 400 and persist nothing.
+  `{ reset:true }` clears the profile's manual story stages and decisions before
+  validation. The web Storyline workspace writes here; local browser storage is
+  only an optimistic/offline fallback, never the durable authority.
+- Every changed story write atomically inserts the prior `{stages,decisions}`
+  document into `story_progress_history`; the newest 200 versions are retained.
+  `GET /api/story/history` returns the newest 50 versions for audit/recovery UI.
+  Dataset/overlay refreshes do not write this state.
 - `GET /api/graph/summary` → task counts, kappa/LK remaining
+- `GET /api/preparation/maps` → the ordered Shoreline/Icebreaker/Labyrinth/Lab/
+  Customs/Factory/Reserve/Lighthouse/Interchange/Woods/Ground Zero/Streets map
+  buckets. Each contains incomplete canonical objective projections for tasks
+  whose start was observed in EFT logs, plus the next required map-backed step
+  in each unlocked Storyline chapter from durable manual Storyline progress. A
+  `source` discriminator (`task` or `storyline`) keeps the two lanes distinct. Task entries include task,
+  trader, derived status, optionality, current objective progress, minimum level,
+  and Wiki URL. Multi-map objectives are repeated by design. Completed tasks and
+  objectives are excluded; incomplete/available/locked tasks and mapless
+  objectives are not guessed into an active location. Storyline entries require
+  an explicit Wiki-evidenced map and never infer one from prose. TarkovTracker's public
+  progress payload does not currently carry a reliable active-task flag, so it
+  must not be inferred from `complete:false`.
+- `GET /api/graph/tasks` → the complete reconciled ordinary-task graph. Each
+  node includes canonical task/trader/map identity, Wiki link, direct-unlock
+  count, Kappa/Lightkeeper and active-goal membership, and one status. Statuses
+  `completed`/`failed` come from progression state, `started` comes from an EFT
+  log event, and `available`/`blocked`/`locked` are explicitly derived from the
+  dependency graph and known player state; the API never represents derived
+  availability as log-observed. Edges are typed `requirement` or `failure`.
+  The response also carries the active snapshot/overlay receipt, the matching
+  revision-pinned ordinary-task Wiki audit summary, progression reconciliation
+  status, and last log-sync timestamp. A Wiki conflict is visible evidence and
+  never an invisible runtime override.
+  `GET /api/graph/tasks?q=<text>` is the bounded task search used by custom
+  goals.
+- `GET /api/graph/tasks/:taskId` → expandable canonical detail: prerequisites
+  and satisfaction, objectives and known progress, direct unlocks, tasks this
+  completion fails, competing tasks that can lock it out, trader gates, delays,
+  XP, and the EFT Wiki evidence link.
+
+Trader-gated task availability is fail-honest. A derived `available` node means
+all known task, player-level, and imported trader gates are satisfied; the UI
+labels this “requirements met” because EFT emits no task-available event. A
+derived `unverified` node has satisfied graph gates but lacks the trader state
+needed to evaluate at least one trader requirement. Known-unsatisfied trader
+gates remain `blocked`. Detail responses normalize every gate with its required
+value, imported current value, and `true`/`false`/`null` satisfaction.
+
+The Story/Endings graph consumes `/api/story`. It renders only explicit chapter
+requirements, ending assignments, and typed chapter→ordinary-task unlocks.
+Chapter array order is presentation order, not an implicit dependency edge.
+Ordinary EFT task events do not prove completion of chapter-native story
+objectives.
+
+The ordinary-task graph client must preserve edge direction and render it
+top-to-bottom on an interactive pan/zoom canvas. Selecting a task highlights
+its complete ancestor-and-descendant chain; isolation shows that full chain
+without silently retaining goal or presentation filters. Node badges may show
+direct-unlock impact, but must not relabel that local count as the planner's
+goal-conditional marginal route value.
+
+The Tasks workspace presents the same `/api/graph/tasks` response through
+List, Traders, Maps, and Graph lenses. Search, goal scope, status, trader, map,
+and impact filters have identical semantics across lenses; group summaries are
+derived client-side from that response rather than maintained as a second task
+dataset. These views are read-only. Manual completion correction remains in
+TarkovTracker, whose writes remain owned by TarkovMonitor. It may trigger the
+existing read-only log/API reconciliation routes and navigate between linked
+prerequisites, unlocks, and competing branches, but it does not write task
+completion back to TarkovTracker. The graph response reports progression API
+availability and distinguishes the session plane from its reference-world mode.
+Seasonal profiles accept only their `SZN_` TarkovTracker read feed and keep a
+visible scope warning while the regular reference world is used for inspection.
+The response reports TarkovTracker's own total/completed task counts separately
+from the fallback graph count. Goal membership and planning remain parked until
+a verified Seasonal world exists.
 
 ### 5.2 Planning
-- `GET /api/goals` / `POST /api/goals { goals: Goal[], weights?: PlannerWeights }`, where `PlannerWeights = { task, xp, criticality, loyalty }` (`loyalty` added in SPEC #12; omitted on write → schema default). Weights are internal global utility coefficients; there is no per-map preference/cost input.
-- `GET /api/plan?horizon=10` → `Plan` (planner) + foresight warnings attached per raid + plan hash + `mapNames` (selected and alternative map ids → display names) + mission evidence/calibration status. Each raid carries `mapOpportunity { compatibleTasks, pinnedTasks, anyMapTasks }`; each task carries `value { total, effortAdjusted, components { completion, experience, progression }, experience, downstreamGoalTasks, directUnlocks[], requiredFor[] }`. `total` is value before difficulty; `effortAdjusted = total / estimatedRaids` is the immediate candidate contribution. Each raid also carries `routeValue { immediate, followOn, total, lookaheadDiscount, newlyAvailableTasks[], freeTasksUnlocked[] }`, where `total = immediate + lookaheadDiscount × followOn`, and may carry the next two ranked alternatives using route-utility delta. `Plan.route` summarizes immediate/lookahead/total utility, selected map sequence, unlock events, and relevant projected `levelThresholds[]`; a cleared threshold is a level projection, not a claim that every task prerequisite is satisfied. Task `value.components` includes `loyalty` (rep progress toward unmet Kappa loyalty targets, 0 otherwise) and `requiredFor` may be `"loyalty"` for rep-motivated tasks outside the goal set. With a kappa goal active, `Plan.loyaltyProgress { perTrader[] { trader, name, reputation, targetReputation, requiredPlayerLevel, met, projectedRaid }, fence { name, reputation, targetReputation, met, guidance }, allMet }` reports the SPEC #12 trader-progression receipt; the kappa goal resolves to the 1.1 rework anchors (OR-groups follow the player's own branch), never the retired 257-flag path, falling back to legacy flags only on pre-rework graphs.
+- `GET /api/goals` → persisted `goals`, `weights`, default status, the canonical four-ending/available-prestige catalog, and a compiler `receipt`. `POST /api/goals { goals: Goal[], weights?: PlannerWeights }` accepts Kappa, Lightkeeper, selected ending, prestige N, level N, and custom task goals. It compiles before writing; blockers return 409 and persist nothing. The receipt contains task/story totals, up to 12 next canonical story targets with unresolved branch conditions, cross-plane story OR gates, and sequential prestige stages. `PlannerWeights = { task, xp, criticality, loyalty }` (`loyalty` omitted on write → schema default). Weights are internal global utility coefficients; there is no per-map preference/cost input.
+- `GET /api/plan?horizon=10` → `Plan` (planner) + the same compiler `goalReceipt` + foresight warnings attached per raid + plan hash + `mapNames` (selected and alternative map ids → display names) + mission evidence/calibration status. The plan uses the compiled task closure; canonical story-only targets remain in the receipt until their scheduling semantics are verified. Each raid carries `mapOpportunity { compatibleTasks, pinnedTasks, anyMapTasks }`; each task carries `value { total, effortAdjusted, components { completion, experience, progression }, experience, downstreamGoalTasks, directUnlocks[], requiredFor[] }`. `total` is value before difficulty; `effortAdjusted = total / estimatedRaids` is the immediate candidate contribution. Each raid also carries `routeValue { immediate, followOn, total, lookaheadDiscount, newlyAvailableTasks[], freeTasksUnlocked[] }`, where `total = immediate + lookaheadDiscount × followOn`, and may carry the next two ranked alternatives using route-utility delta. `Plan.route` summarizes immediate/lookahead/total utility, selected map sequence, unlock events, and relevant projected `levelThresholds[]`; a cleared threshold is a level projection, not a claim that every task prerequisite is satisfied. Task `value.components` includes `loyalty` (rep progress toward unmet Kappa loyalty targets, 0 otherwise) and `requiredFor` may be `"loyalty"` for rep-motivated tasks outside the goal set. With a kappa goal active, `Plan.loyaltyProgress { perTrader[] { trader, name, reputation, targetReputation, requiredPlayerLevel, met, projectedRaid }, fence { name, reputation, targetReputation, met, guidance }, allMet }` reports the SPEC #12 trader-progression receipt; the kappa goal resolves to the 1.1 rework anchors (OR-groups follow the player's own branch), never the retired 257-flag path, falling back to legacy flags only on pre-rework graphs.
 - `GET /api/mission` → route-evidence status. `evidence` includes captured and
   evaluable plan counts, reviewed count and `reviewCoverage`; raid-level
   `planHits/planHitRate`; objective-level
@@ -223,6 +371,9 @@ All routes JSON; zod-validated; errors `{ error: string }` with proper status.
 - `GET /api/preparation` / `PUT /api/preparation` → profile-scoped manual
   ownership, budget, loss limit, and confirmations (§7). Writes affect the
   on-demand acquisition projection only; they do not mutate TarkovTracker.
+  Raid Preparation also renders up to three upcoming incomplete objectives per
+  unlocked story chapter from `GET /api/story`; each opens a Wiki-linked detail
+  briefing with requirement, map, ending/unlock metadata, and canonical IDs.
 - `GET /api/foresight` → all pending irreversibility warnings for current goals
 
 ### 5.3 Events
@@ -233,6 +384,63 @@ All routes JSON; zod-validated; errors `{ error: string }` with proper status.
 - `POST /api/environment/settings/apply { profile }` → 409 if game running; backs up first
 - `GET /api/environment/nvidia` → detected GPU/driver + recommendations
 - `GET /api/environment/perf` → per-map FPS percentiles, regressions
+- `GET /api/environment/runtime` → on-demand Companion service CPU/RSS/heap,
+  demand-gated telemetry state, log-access mode/path, and the duration/result of
+  the last explicit log pull. It performs no SMB scan and never reads the OBS
+  recording share.
+  Packaged builds default to on-demand log access (`TAC_NO_WATCH=1`); a missing
+  parent-process environment must never turn a mapped drive into a one-second
+  poll target.
+  The response also carries `experiment`: pairing/listener readiness and durable
+  host/batch/record counts from the global experiment database. Zero records is
+  an honest not-yet-paired state, not a zero-valued performance sample.
+- `GET /api/environment/experiment` → persisted manual HERO/ZOE setup,
+  baseline-readiness boolean, explicit blockers, and durable storage counts.
+- `PUT /api/environment/experiment/setup` → validates and records the manual
+  baseline gate, BIOS/NIC versions, GameFirst mode/evidence metadata, selected
+  regions, ZOE workload mode, and notes. The server owns `updated_at`. This is
+  metadata only: it does not remotely read or alter HERO, GameFirst, or router
+  state. `OBSERVE_ONLY` GameFirst requires an explicit A/A qualification;
+  `MANAGED` is always a treatment and cannot qualify as the direct baseline.
+  An `UPDATED_VERIFIED` gate also requires non-empty exact BIOS and NIC-driver
+  versions; updater status alone is not sufficient evidence. A configured
+  listener remains blocked until at least one authenticated HERO batch has been
+  durably accepted.
+- `GET /api/telemetry/current|history` → host/GPU samples. Polling is kept alive
+  only while the Live performance tab expresses interest; a generic app
+  WebSocket is not telemetry demand. Sampling idles out after 30 seconds.
+
+### 5.4.1 Dual-PC telemetry ingest
+
+The experiment ingest plane is separate from the ordinary local Companion API.
+It listens only when `TAC_TELEMETRY_TLS_KEY`, `TAC_TELEMETRY_TLS_CERT`,
+`TAC_TELEMETRY_TLS_CA`, and `TAC_TELEMETRY_HERO_FINGERPRINT` are all present;
+partial configuration fails service startup. The default dedicated port is
+7443. TLS 1.2+, CA validation, and the pinned HERO SHA-256 certificate
+fingerprint are mandatory. There is no plaintext fallback.
+
+- `POST /v1/batches` accepts schema-version-1 contiguous records, at most 128
+  records and 64 KiB per request. Identity is `(host_id, boot_id, sequence)`.
+  Exact retries return the prior durable acknowledgement; reused sequences with
+  different content return 409.
+- `POST /v1/clock` returns the server receive/send UTC-nanosecond anchors for
+  the four-timestamp exchange. Raw source timestamps are never rewritten.
+- Payload schemas reject raw log lines, account/session tokens, player IDs,
+  public IPs, unrelated command lines, and packet payloads. Missing counters
+  remain SQL `NULL` and carry `SOURCE_MISSING`; they are never coerced to zero.
+
+The global `telemetry/experiment.sqlite` database is intentionally outside all
+character profiles. It uses WAL mode and owns hosts, boots, configuration
+snapshots, experiments, conditions, game runs, raids, one-second metric/frame
+rows, probes, privacy-safe EFT segments, events, agent health, clock exchanges,
+and ingest receipts.
+
+The first HERO collector slice is `apps/hero-collector`: a self-contained
+Windows x64 executable with no inbound listener. It emits schema-v1
+`metric_1s` and `agent_health` pairs at 1 Hz, maintains contiguous boot-scoped
+sequences, spools at most 256 MiB locally, retries idempotently, and performs a
+clock exchange every 30 seconds. Unimplemented GPU/disk/frame sources remain
+`NULL`/`SOURCE_MISSING`; they are not inferred.
 - `GET /api/environment/ammo?caliber=` → ammo tier table (from snapshot)
 - `GET /api/insights/raids` → survival by map/hour/duration, session rhythm
 - `GET /api/insights/economy` → flea income curve, net-worth estimates
@@ -305,6 +513,7 @@ by Electron, so Stream Deck never needs to discover a fallback port.
 - `POST /review` → show/focus the compact latest-raid Review
 - `POST /hide` → hide Companion windows without quitting sidecars
 - `POST /restart` → restart supervised Companion sidecars
+- `POST /quit` → gracefully quit the desktop shell and its supervised sidecars
 - `POST /sync` → proxy one cursor-based `POST /api/sync`
 - `POST /pulse/:score` → proxy `POST /api/raid/pulse { score }`, where score is 1–5
 

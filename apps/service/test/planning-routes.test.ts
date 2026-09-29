@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { loadMarket, loadWorld } from "@tac/data-core";
 import { closeApps, tempDir, testApp } from "./helpers.js";
 
 describe("planning routes (CONTRACTS §5.2)", () => {
@@ -12,6 +13,53 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     expect(body.goals).toEqual([{ type: "kappa" }]);
     expect(body.weights).toMatchObject({ task: 1 });
     expect(body.isDefault).toBe(true);
+    expect(body.catalog.endings).toHaveLength(4);
+    expect(body.catalog.prestige.maxLevel).toBe(6);
+    expect(body.receipt).toMatchObject({ ready: true, tasks: { completed: 0 } });
+  });
+
+  it("persists ending and prestige targets only after canonical compilation succeeds", async () => {
+    const app = await testApp();
+    const goals = [
+      { type: "ending", endingId: "savior" },
+      { type: "prestige", level: 1 },
+    ];
+    const response = await app.inject({ method: "POST", url: "/api/goals", payload: { goals } });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().receipt).toMatchObject({ ready: true });
+    expect(response.json().receipt.story.total).toBeGreaterThan(0);
+    expect(response.json().receipt.story.conditional).toBeGreaterThan(0);
+    expect(response.json().receipt.nextStoryTargets.length).toBeGreaterThan(0);
+    expect((await app.inject({ method: "GET", url: "/api/goals" })).json().goals).toEqual(goals);
+  });
+
+  it("refuses a PvE prestige target whose canonical task references do not resolve", async () => {
+    const dataDir = tempDir();
+    writeFileSync(join(dataDir, "config.json"), JSON.stringify({
+      profiles: [{ key: "main-pve", label: "Main (PvE)", gameMode: "pve" }],
+      activeProfile: "main-pve",
+    }));
+    const world = loadWorld("pve");
+    const market = loadMarket("pve");
+    const app = await testApp({
+      dataDir,
+      world,
+      market,
+      loadWorldFn: () => world,
+      loadMarketFn: () => market,
+    });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/goals",
+      payload: { goals: [{ type: "prestige", level: 6 }] },
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json().receipt.ready).toBe(false);
+    expect(response.json().receipt.blockers).toEqual(
+      expect.arrayContaining([expect.stringMatching(/Prestige task .* absent from the task graph/)]),
+    );
+    expect((await app.inject({ method: "GET", url: "/api/goals" })).json().goals)
+      .toEqual([{ type: "kappa" }]);
   });
 
   it("POST /api/goals persists goals + weights; GET reflects them", async () => {
@@ -84,6 +132,8 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     expect(body.plan.loyaltyProgress).toBeDefined();
     expect(body.plan.loyaltyProgress.perTrader).toHaveLength(7);
     expect(body.plan.loyaltyProgress.fence).toMatchObject({ name: "Fence", targetReputation: 3 });
+    expect(body.goalReceipt).toMatchObject({ ready: true });
+    expect(body.goalReceipt.tasks.total).toBe(body.plan.goalTaskCount);
     for (const target of body.plan.loyaltyProgress.perTrader) {
       expect(target.targetReputation).toBeGreaterThan(0);
       expect(typeof target.met).toBe("boolean");
@@ -164,7 +214,7 @@ describe("planning routes (CONTRACTS §5.2)", () => {
     expect(disabled.json()).toMatchObject({ ok: true, calibrationEnabled: false });
   });
 
-  it("parks planning routes on a capture-only seasonal profile (SPEC #11)", async () => {
+  it("switches planning and task inspection to the isolated Seasonal world", async () => {
     const dataDir = tempDir();
     writeFileSync(
       join(dataDir, "config.json"),
@@ -191,13 +241,20 @@ describe("planning routes (CONTRACTS §5.2)", () => {
 
     const health = (await app.inject({ method: "GET", url: "/api/health" })).json();
     expect(health.gameMode).toBe("pvp-season");
-    expect(health.planning).toBe("parked");
+    expect(health.planning).toBe("active");
 
-    for (const url of ["/api/plan", "/api/quartermaster", "/api/foresight", "/api/mission"]) {
+    for (const url of ["/api/goals", "/api/plan", "/api/quartermaster", "/api/foresight", "/api/mission"]) {
       const res = await app.inject({ method: "GET", url });
-      expect(res.statusCode, url).toBe(409);
-      expect(res.json().error).toBe("planning parked");
+      expect(res.statusCode, url).toBe(200);
     }
+
+    const tasks = await app.inject({ method: "GET", url: "/api/graph/tasks" });
+    expect(tasks.statusCode).toBe(200);
+    expect(tasks.json().knowledge).toMatchObject({
+      sessionPlane: "pvp-season",
+      worldMode: "pvp-season",
+      scopeWarning: null,
+    });
 
     // raid capture endpoints stay live on the seasonal profile
     expect((await app.inject({ method: "GET", url: "/api/insights/raids" })).statusCode).toBe(200);

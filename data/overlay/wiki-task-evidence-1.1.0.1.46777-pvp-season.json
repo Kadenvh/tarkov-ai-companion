@@ -1,0 +1,5245 @@
+{
+  "observedAt": "2026-08-21T11:05:35.207Z",
+  "source": "https://escapefromtarkov.fandom.com/api.php",
+  "snapshotVersion": "1.1.0.1.46777",
+  "mode": "pvp-season",
+  "summary": {
+    "tasks": 461,
+    "pages": 448,
+    "infoboxes": 458,
+    "objectives": 1356,
+    "matchedObjectives": 1192,
+    "objectiveCoveragePercent": 87.9,
+    "blockerCount": 330,
+    "warningCount": 0
+  },
+  "revisions": {
+    "Ice Cream Cones": 355128,
+    "Aid Stations": 353767,
+    "Fishing Gear": 353991,
+    "The Cult": 354425,
+    "One-Way Ticket": 354221,
+    "Wet Job - Part 1": 354552,
+    "Wet Job - Part 2": 354553,
+    "Health Care Privacy - Part 3": 354066,
+    "Health Care Privacy - Part 2": 354065,
+    "Chumming": 353872,
+    "Grenadier": 354055,
+    "Population Census": 354253,
+    "Glory to CPSU": 354047,
+    "Beyond the Red Meat": 353814,
+    "Shooting Cans": 354355,
+    "First in Line": 353989,
+    "Burning Rubber": 353838,
+    "Saving the Mole": 354322,
+    "All Is Revealed": 353775,
+    "Exit Here": 353972,
+    "Big Customer": 353815,
+    "Out of Curiosity": 354228,
+    "Chemical - Part 4": 353858,
+    "Chemical - Part 3": 355372,
+    "Rat Hunting": 354289,
+    "The Tarkov Shooter - Part 2": 354481,
+    "The Tarkov Shooter - Part 3": 354482,
+    "The Survivalist Path - Unprotected but Dangerous": 354473,
+    "The Survivalist Path - Thrifty": 354471,
+    "The Survivalist Path - Zhivchik": 354476,
+    "The Survivalist Path - Wounded Beast": 354474,
+    "The Survivalist Path - Tough Guy": 354472,
+    "Cease Fire!": 353849,
+    "Thirsty - Hounds": 354510,
+    "Thirsty - Breadwinner": 354507,
+    "Thirsty - Echo": 354509,
+    "Thirsty - Delivery": 354508,
+    "Thirsty - Secrets": 354511,
+    "Every Hunter Knows This": 353961,
+    "Dragnet": 353945,
+    "Fishing Place": 353992,
+    "Broadcast - Part 1": 353828,
+    "Audit": 353793,
+    "Broadcast - Part 2": 353829,
+    "Watching You": 354547,
+    "Nothing Fishy About This": 354213,
+    "Dandies": 353911,
+    "The Good Times - Part 1": 354429,
+    "Quality Standard": 354285,
+    "Hell on Earth - Part 1": 354070,
+    "Airmail": 353768,
+    "The Good Times - Part 2": 354430,
+    "Minute of Fame": 354172,
+    "Viewer": 354542,
+    "Serious Allegations": 354337,
+    "Camera, Action!": 353840,
+    "Proper Comeback": 354275,
+    "Key to the City": 354129,
+    "Black Swan": 353818,
+    "Break the Deal": 353825,
+    "Charity": 353853,
+    "Tracker": 354528,
+    "Health Care Privacy - Part 5": 354068,
+    "Health Care Privacy - Part 4": 354067,
+    "The Tarkov Shooter - Part 4": 355371,
+    "The Tarkov Shooter - Part 5": 354484,
+    "The Survivalist Path - Cold Blooded": 354467,
+    "The Survivalist Path - Eagle-Owl": 354469,
+    "The Huntsman Path - Controller": 354438,
+    "Reserve (quest)": 354295,
+    "Colleagues": 353882,
+    "Revision - Reserve": 354695,
+    "The Hermit": 354433,
+    "Lost Contact": 354151,
+    "Revision - Lighthouse": 354300,
+    "Glory to CPSU - Part 1": 354048,
+    "The Huntsman Path - Administrator": 354435,
+    "Broadcast - Part 3": 353830,
+    "Broadcast - Part 4": 353831,
+    "Broadcast - Part 5": 353832,
+    "The Punisher - Part 3": 355161,
+    "Wet Job - Part 3": 354554,
+    "Wet Job - Part 4": 354555,
+    "Gunsmith - AKM": 353691,
+    "Gunsmith - M4A1": 352206,
+    "The Bunker": 354420,
+    "No Place for Renegades": 354207,
+    "Classified Technologies": 353874,
+    "Surplus Goods": 354402,
+    "Back Door": 353794,
+    "Easy Job": 353952,
+    "Missing Cargo": 354173,
+    "Job for a Patriot": 354123,
+    "Hell on Earth - Part 2": 354071,
+    "Is This a Reference?": 354120,
+    "Irresistible": 354119,
+    "New Beginning (Prestige 1)": 354185,
+    "Offensive Reconnaissance": 354216,
+    "Hypotheses Testing": 354093,
+    "Gunsmith - AS VAL": 353694,
+    "The Tarkov Shooter - Part 6": 354485,
+    "The Tarkov Shooter - Part 7": 354486,
+    "The Guide": 354432,
+    "Regulated Materials": 354293,
+    "A Fuel Matter": 353744,
+    "Booze": 353822,
+    "The Survivalist Path - Junkie": 354470,
+    "Stray Dogs": 354395,
+    "Audiophile": 353792,
+    "Slaughterhouse": 354365,
+    "Drip-Out - Part 1": 353947,
+    "Know Your Place!": 354141,
+    "Unique Experience": 354537,
+    "Vacate the Premises": 354541,
+    "Keeper's Word": 354125,
+    "This Tape Sucks": 354514,
+    "Indisputable Authority": 355257,
+    "Confidential Info": 353894,
+    "The Punisher - Part 4": 355189,
+    "The Punisher - Part 5": 355167,
+    "The Punisher - Part 6": 355193,
+    "Wet Job - Part 6": 354771,
+    "Wet Job - Part 5": 354556,
+    "Bullshit": 355355,
+    "Silent Caliber": 354362,
+    "Psycho Sniper": 354282,
+    "Decontamination Service": 354828,
+    "Samples": 354317,
+    "Crisis": 353909,
+    "Calibration": 353839,
+    "Worst Job in the World": 354566,
+    "Gendarmerie - Mall Cop": 354833,
+    "Gendarmerie - Tickets, Please": 354834,
+    "Getting Some Air": 354028,
+    "Health Care Privacy - Part 6": 355014,
+    "Beneath The Streets": 353809,
+    "Dangerous Props": 353912,
+    "The Art of Explosion": 354416,
+    "Gunsmith Master - Part 1": 352957,
+    "Gunsmith Master - Part 3": 352817,
+    "Antique Enthusiast": 353782,
+    "Collector": 355368,
+    "Textile - Part 1": 354413,
+    "Textile - Part 2": 354414,
+    "Gunsmith Master - Part 2": 354696,
+    "Gunsmith Master - Part 4": 352848,
+    "Gunsmith Master - Part 9": 353720,
+    "Gunsmith Master - Part 7": 352606,
+    "Gunsmith Master - Part 5": 352605,
+    "Gunsmith Master - Part 6": 352849,
+    "Gunsmith Master - Part 10": 353718,
+    "Gunsmith Master - Part 11": 353716,
+    "Gunsmith Master - Part 13": 353714,
+    "Drip-Out - Part 2": 353948,
+    "The Invisible Hand": 354452,
+    "Gunsmith Master - Part 12": 353715,
+    "Setting Priorities": 354338,
+    "Gunsmith Master - Part 8": 353719,
+    "Debut": 355098,
+    "Background Check": 355097,
+    "Shootout Picnic": 355105,
+    "Delivery From the Past": 355108,
+    "The Choice": 354422,
+    "Escort": 353959,
+    "The Huntsman Path - Relentless": 354446,
+    "Circulate": 353873,
+    "Special Offer": 354375,
+    "Combat Proven": 353883,
+    "Old Patterns": 354219,
+    "Profitable Venture": 354928,
+    "Safety Guarantee": 354925,
+    "Never Too Late To Learn": 354929,
+    "Get a Foothold": 354930,
+    "Profit Retention": 354926,
+    "A Life Lesson": 354927,
+    "Fair Price - Part 1": 353975,
+    "Fair Price - Part 2": 353976,
+    "Hobby Club": 354079,
+    "Shortage": 354358,
+    "Supplier": 354399,
+    "The Extortionist": 354428,
+    "Stirrup": 354392,
+    "Bad Rep Evidence": 355122,
+    "Sanitary Standards": 354318,
+    "Operation Aquarius": 354224,
+    "Postman Pat - Part 1": 355137,
+    "Postman Pat - Part 2": 354256,
+    "Shaking Up the Teller": 355147,
+    "Blood in the Water": 353819,
+    "Pharmacist": 354248,
+    "Supply Plans": 354401,
+    "General Wares": 354025,
+    "What’s on the Flash Drive?": 354559,
+    "Car Repair": 353843,
+    "Golden Swag": 354051,
+    "Polikhim Hobo": 355295,
+    "Chemical - Part 1": 353855,
+    "Chemical - Part 2": 353856,
+    "Oil Run": 355148,
+    "The Punisher - Part 2": 355151,
+    "Ironclad Proof": 354118,
+    "Friend From the West": 354013,
+    "Tigr Safari": 354516,
+    "Scrap Metal": 354326,
+    "Eagle Eye": 353951,
+    "Humanitarian Supplies": 354089,
+    "Fuel Shortage": 354019,
+    "I Need More Power": 354097,
+    "Master Key": 354166,
+    "Weapons Circulation": 354549,
+    "Chemical Experiments": 353859,
+    "Cargo X": 353844,
+    "Health Care Privacy - Part 1": 354064,
+    "Gunsmith - MP-133": 352898,
+    "Gunsmith - AKS-74U": 355239,
+    "Gunsmith - HK MP5": 352572,
+    "Playing the Market": 354250,
+    "The Punisher - Part 1": 355191,
+    "Gunsmith - Model 870": 353702,
+    "Farming": 353979,
+    "Semiconductor Crisis": 354334,
+    "Ill-Wisher": 354100,
+    "Bad Habit": 353798,
+    "Scout": 354325,
+    "Make ULTRA Great Again": 354163,
+    "Gunsmith - AKS-74N": 353698,
+    "Gunsmith - AK-105": 355240,
+    "Big Sale": 353816,
+    "Fuel Crisis": 354889,
+    "Dressed to Kill": 353946,
+    "Inventory Files": 354117,
+    "A Big Loss": 353741,
+    "Sew it Good - Part 1": 354340,
+    "Sew it Good - Part 3": 354342,
+    "Sew it Good - Part 4": 354343,
+    "Sew it Good - Part 2": 355369,
+    "The Key to Success": 354453,
+    "Gratitude": 354053,
+    "Pathfinder": 354238,
+    "Supervisor": 354397,
+    "Gunsmith - MPX": 353681,
+    "Living High is Not a Crime": 354148,
+    "Hot Delivery": 354859,
+    "Minibus": 354171,
+    "Vitamins": 354544,
+    "Supplements": 354398,
+    "Informed Means Armed": 354111,
+    "Metal Birds": 354170,
+    "The Tarkov Shooter - Part 1": 354480,
+    "Insomnia": 354113,
+    "The Tarkov Import": 354478,
+    "Shooter Born in Heaven": 355370,
+    "From Hand to Hand": 354016,
+    "Small Things, Big Help": 354369,
+    "Fertilizers": 353982,
+    "Scavenger": 354324,
+    "Setup": 354339,
+    "Peacekeeping Mission": 354241,
+    "Import": 354104,
+    "Introduction": 354116,
+    "Acquaintance": 353755,
+    "The Huntsman Path - Secured Perimeter": 354448,
+    "The Huntsman Path - Trophy": 354450,
+    "The Huntsman Path - Forest Cleaning": 354442,
+    "The Huntsman Path - Sellout": 354449,
+    "The Huntsman Path - Woods Keeper": 354451,
+    "The Huntsman Path - Justice": 354443,
+    "The Huntsman Path - Angry Watchman": 354436,
+    "The Huntsman Path - Eraser": 354440,
+    "The Huntsman Path - Liberation": 354444,
+    "First Aid": 353987,
+    "Nostalgia": 354210,
+    "Courtesy Visit": 353903,
+    "Hunting Trip": 354090,
+    "Anesthesia": 353780,
+    "Tarkov-Style Diplomacy": 354410,
+    "Rigged Game": 354305,
+    "The Huntsman Path - Sadist": 354447,
+    "Chemistry Closet": 353860,
+    "A Difficult Choice": 353743,
+    "TerraGroup Employee": 354412,
+    "Search Mission": 354327,
+    "All This Filth...": 353776,
+    "Disease History": 353931,
+    "Documents": 353936,
+    "Safe Corridor": 354313,
+    "Pest Control": 354245,
+    "The Huntsman Path - Factory Chief": 354441,
+    "Intimidator": 354114,
+    "Capturing Outposts": 353842,
+    "Long Line": 354149,
+    "Swift": 354406,
+    "The Cleaner": 354423,
+    "Night Sweep": 354193,
+    "The Courier": 354424,
+    "Special Equipment": 355249,
+    "Reserve Expert": 354687,
+    "Trophies": 354531,
+    "Seaside Vacation": 354328,
+    "Corporate Secrets": 353901,
+    "Long Road": 354150,
+    "The Huntsman Path - Outcasts": 354445,
+    "Gifts from Tarkov": 354030,
+    "Energy Crisis": 353957,
+    "Overpopulation": 354230,
+    "Counteraction": 353902,
+    "Our Own Land": 354226,
+    "Compensation for Damage - Wager": 353890,
+    "Compensation for Damage - Trust": 353889,
+    "Compensation for Damage - Collection": 353888,
+    "Compensation for Damage - Barkeep": 353887,
+    "Network Provider - Part 1": 355035,
+    "Assessment - Part 1": 353787,
+    "Network Provider - Part 2": 355130,
+    "Assessment - Part 2": 353788,
+    "Assessment - Part 3": 353789,
+    "Key to the Tower": 354130,
+    "Knock-Knock": 354139,
+    "Top Secret": 354525,
+    "Drug Trafficking": 353949,
+    "Reconnaissance": 354290,
+    "Revision - Streets of Tarkov": 354302,
+    "Urban Medicine": 354540,
+    "You've Got Mail": 354568,
+    "Ballet Lover": 353803,
+    "Your Car Needs a Service": 355247,
+    "Kings of the Rooftops": 354135,
+    "House Arrest": 354087,
+    "Road Closed": 354308,
+    "Surveillance": 354405,
+    "Green Corridor": 354054,
+    "Getting Acquainted": 354027,
+    "Information Source": 354110,
+    "Missing Informant": 354175,
+    "Snatch": 354370,
+    "Make Amends - Equipment": 354157,
+    "Make Amends - Buyout": 354156,
+    "Make Amends": 354155,
+    "Gunsmith - OP-SKS": 353696,
+    "Gunsmith - Vector 9x19": 352825,
+    "The Delicious Sausage": 354426,
+    "Gunsmith - P226R": 353009,
+    "Best Job in the World": 353811,
+    "Power of Persuasion": 354258,
+    "Debtor": 353916,
+    "Return the Favor": 354298,
+    "Payback": 354239,
+    "Provocation": 354281,
+    "Following the Bread Crumbs": 353995,
+    "Spotter": 354378,
+    "Make an Impression": 354162,
+    "Trouble in the Big City": 354532,
+    "Pets Won't Need It": 354246,
+    "Paramedic": 354676,
+    "The Secret Recipe": 354830,
+    "The Huntsman Path - Big Game": 354437,
+    "The Door": 354427,
+    "District Patrol": 353935,
+    "Luxurious Life": 354153,
+    "Properties All Around": 354276,
+    "No Swiping": 354209,
+    "The Secret to Productivity": 354465,
+    "Corporate Perks": 353900,
+    "Steady Signal": 354388,
+    "Pyramid Scheme": 354284,
+    "The Huntsman Path - Crooked Cop": 354439,
+    "Establish Contact": 353960,
+    "Friend Among Strangers": 354006,
+    "Immunity (quest)": 354103,
+    "Small Business - Part 1": 354366,
+    "Small Business - Part 2": 354367,
+    "Small Business - Part 3": 354368,
+    "One Less Loose End": 354674,
+    "A Healthy Alternative": 353745,
+    "Possessor": 354254,
+    "Claustrophobia": 353875,
+    "The Walls Have Eyes": 354506,
+    "Easy-Breezy": 353956,
+    "Rough Tarkov": 354310,
+    "Secrets of Polikhim": 354330,
+    "Special Comms": 354373,
+    "New Paths": 354191,
+    "Forester's Duty": 354000,
+    "Shipping Delay - Part 1": 354351,
+    "Shipping Delay - Part 2": 354352,
+    "Hot Wheels": 354084,
+    "Hot Wheels - Let's Try Again": 354085,
+    "Inevitable Response": 354109,
+    "Building Foundations": 353834,
+    "Natural Exchange": 354181,
+    "Another Shipping Delay": 353781,
+    "Forge a Friendship": 354001,
+    "Half-Empty": 354059,
+    "Stick in the Wheel": 354390,
+    "Ask for Directions": 353786,
+    "Stabilize Business": 354382,
+    "Battery Change": 353805,
+    "Order From Outside": 354225,
+    "Abandoned Cargo": 353753,
+    "Provide Viewership": 354280,
+    "Passion for Ergonomics": 354236,
+    "Belka and Strelka": 353808,
+    "Private Club": 354262,
+    "Shipment Tracking": 354350,
+    "Work Smarter": 354565,
+    "A Helping Hand": 353746,
+    "Seizing the Initiative": 354332,
+    "Swift Retribution": 354407,
+    "The Higher They Fly": 354434,
+    "Route Deviation": 354311,
+    "Hindsight 20/20": 354076,
+    "Key Partner": 354127,
+    "Killer Argument": 354133,
+    "Protect the Sky": 354277,
+    "Discombobulate": 353930,
+    "Simple Side Job": 354363,
+    "Choose Your Friends Wisely": 353862,
+    "The Price of Independence": 352236,
+    "Connections Up North": 353895,
+    "Shady Contractor": 354345,
+    "Needle in a Haystack": 354182,
+    "Hidden Layer": 354072,
+    "Sensory Analysis - Part 1": 354335,
+    "Sensory Analysis - Part 2": 354336,
+    "The Tarkov Butcher": 354477,
+    "Consolation Prize": 354924,
+    "Special Order": 354376,
+    "Goals and Means": 354050,
+    "Stick to It": 354391,
+    "Saving Private Roman": 354321,
+    "Hangover": 354060,
+    "War Never Changes": 354545,
+    "Fresh Stock": 355276,
+    "A Wedge Between Us": 353752,
+    "Oil Change": 354217,
+    "Fall Ailment": 355299,
+    "Hiking": 355298,
+    "Compensation for Damage - Wergild": 353891,
+    "Make Amends - Security": 354159,
+    "Make Amends - Sweep Up": 354161,
+    "Make Amends - Software": 354160,
+    "Make Amends - Quarantine": 354158,
+    "New Beginning (Prestige 5)": 354189,
+    "New Beginning (Prestige 6)": 354190,
+    "A Bitter Victory": 353742,
+    "Peaceful Atom": 354240,
+    "Wiring the Vessel": 354562,
+    "Biochemistry": 353817
+  },
+  "discrepancies": [
+    {
+      "taskId": "657315ddab5a49b71f098853",
+      "taskName": "First in Line",
+      "wikiTitle": "First in Line",
+      "revisionId": 353989,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "657315df034d76585f032e01",
+      "taskName": "Shooting Cans",
+      "wikiTitle": "Shooting Cans",
+      "revisionId": 354355,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "657315e270bb0b8dba00cc48",
+      "taskName": "Burning Rubber",
+      "wikiTitle": "Burning Rubber",
+      "revisionId": 353838,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Supplier; Easy Money - Part 1]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "657315e4a6af4ab4b50f3459",
+      "taskName": "Saving the Mole",
+      "wikiTitle": "Saving the Mole",
+      "revisionId": 354322,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59c9392986f7742f6923add2",
+      "taskName": "Aid Stations",
+      "wikiTitle": "Aid Stations",
+      "revisionId": 353767,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Chemical - Part 4; Big Customer]",
+        "matched 4/8 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5a68663e86f774501078f78a",
+      "taskName": "Health Care Privacy - Part 2",
+      "wikiTitle": "Health Care Privacy - Part 2",
+      "revisionId": 354065,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Health Care Privacy - Part 3] wiki=[Health Care Privacy - Part 3; Lost Contact]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "669fa39ee749756c920d02c8",
+      "taskName": "All Is Revealed",
+      "wikiTitle": "All Is Revealed",
+      "revisionId": 353775,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a68665c86f774255929b4c7",
+      "taskName": "Health Care Privacy - Part 3",
+      "wikiTitle": "Health Care Privacy - Part 3",
+      "revisionId": 354066,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59675d6c86f7740a842fc482",
+      "taskName": "Ice Cream Cones",
+      "wikiTitle": "Ice Cream Cones",
+      "revisionId": 355128,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c0d190cd09282029f5390d8",
+      "taskName": "Grenadier",
+      "wikiTitle": "Grenadier",
+      "revisionId": 354055,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Shooting Cans]",
+        "canonical=[] wiki=[The Art of Explosion]"
+      ]
+    },
+    {
+      "taskId": "64f5aac4b63b74469b6c14c2",
+      "taskName": "Glory to CPSU",
+      "wikiTitle": "Glory to CPSU",
+      "revisionId": 354047,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Properties All Around]"
+      ]
+    },
+    {
+      "taskId": "5b4795fb86f7745876267770",
+      "taskName": "Chumming",
+      "wikiTitle": "Chumming",
+      "revisionId": 353872,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Informed Means Armed]",
+        "canonical=[] wiki=[Bullshit; Debtor; No Swiping; Private Club]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "669fa395c4c5c04798002497",
+      "taskName": "Exit Here",
+      "wikiTitle": "Exit Here",
+      "revisionId": 353972,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Scout]",
+        "canonical=[] wiki=[The Walls Have Eyes]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a03153686f77442d90e2171",
+      "taskName": "One-Way Ticket",
+      "wikiTitle": "One-Way Ticket",
+      "revisionId": 354221,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Humanitarian Supplies]",
+        "canonical=[] wiki=[Overpopulation]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27b75b86f7742e97191958",
+      "taskName": "Fishing Gear",
+      "wikiTitle": "Fishing Gear",
+      "revisionId": 353991,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Tigr Safari; Samples]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27b9de86f77464e5044585",
+      "taskName": "The Cult",
+      "wikiTitle": "The Cult",
+      "revisionId": 354425,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Network Provider - Part 1] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bb8386f7741c770d2d0a",
+      "taskName": "Wet Job - Part 1",
+      "wikiTitle": "Wet Job - Part 1",
+      "revisionId": 354552,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Wet Job - Part 2] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bbf886f774333a418eeb",
+      "taskName": "Wet Job - Part 2",
+      "wikiTitle": "Wet Job - Part 2",
+      "revisionId": 354553,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "597a0e5786f77426d66c0636",
+      "taskName": "Chemical - Part 3",
+      "wikiTitle": "Chemical - Part 3",
+      "revisionId": 355372,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Chemical - Part 2] wiki=[]",
+        "canonical=[Chemical - Part 4; Collector] wiki=[Collector]"
+      ]
+    },
+    {
+      "taskId": "5d25b6be86f77444001e1b89",
+      "taskName": "The Survivalist Path - Thrifty",
+      "wikiTitle": "The Survivalist Path - Thrifty",
+      "revisionId": 354471,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Survivalist Path - Unprotected but Dangerous]",
+        "canonical=[The Survivalist Path - Zhivchik] wiki=[The Survivalist Path - Zhivchik; The Delicious Sausage]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "639136e84ed9512be67647db",
+      "taskName": "Cease Fire!",
+      "wikiTitle": "Cease Fire!",
+      "revisionId": 353849,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Delicious Sausage]",
+        "canonical=[] wiki=[Paramedic]"
+      ]
+    },
+    {
+      "taskId": "665eeacf5d86b6c8aa03c79b",
+      "taskName": "Thirsty - Hounds",
+      "wikiTitle": "Thirsty - Hounds",
+      "revisionId": 354510,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Delicious Sausage]"
+      ]
+    },
+    {
+      "taskId": "669fa3a08b4a64b332041ff7",
+      "taskName": "Dragnet",
+      "wikiTitle": "Dragnet",
+      "revisionId": 353945,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[One Less Loose End; A Healthy Alternative]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "66b38e144f2ab7cc530c3fe7",
+      "taskName": "Every Hunter Knows This",
+      "wikiTitle": "Every Hunter Knows This",
+      "revisionId": 353961,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Rough Tarkov]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "597a0f5686f774273b74f676",
+      "taskName": "Chemical - Part 4",
+      "wikiTitle": "Chemical - Part 4",
+      "revisionId": 353858,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Chemical - Part 3] wiki=[]",
+        "canonical=[Out of Curiosity; Big Customer; Network Provider - Part 1] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "597a160786f77477531d39d2",
+      "taskName": "Out of Curiosity",
+      "wikiTitle": "Out of Curiosity",
+      "revisionId": 354228,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Chemical - Part 4] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "597a171586f77405ba6887d3",
+      "taskName": "Big Customer",
+      "wikiTitle": "Big Customer",
+      "revisionId": 353815,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Chemical - Part 4] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "5bc47dbf86f7741ee74e93b9",
+      "taskName": "The Tarkov Shooter - Part 3",
+      "wikiTitle": "The Tarkov Shooter - Part 3",
+      "revisionId": 354482,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Tarkov Shooter - Part 4] wiki=[The Tarkov Shooter - Part 4; The Huntsman Path - Secured Perimeter]"
+      ]
+    },
+    {
+      "taskId": "5d25aed386f77442734d25d2",
+      "taskName": "The Survivalist Path - Unprotected but Dangerous",
+      "wikiTitle": "The Survivalist Path - Unprotected but Dangerous",
+      "revisionId": 354473,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Survivalist Path - Zhivchik] wiki=[Acquaintance]",
+        "canonical=[The Survivalist Path - Wounded Beast] wiki=[The Survivalist Path - Thrifty]",
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25bfd086f77442734d3007",
+      "taskName": "The Survivalist Path - Zhivchik",
+      "wikiTitle": "The Survivalist Path - Zhivchik",
+      "revisionId": 354476,
+      "fields": [
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Survivalist Path - Unprotected but Dangerous] wiki=[The Survivalist Path - Wounded Beast]",
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25c81b86f77443e625dd71",
+      "taskName": "The Survivalist Path - Wounded Beast",
+      "wikiTitle": "The Survivalist Path - Wounded Beast",
+      "revisionId": 354474,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Survivalist Path - Unprotected but Dangerous] wiki=[The Survivalist Path - Zhivchik]",
+        "canonical=[The Survivalist Path - Tough Guy] wiki=[The Survivalist Path - Tough Guy; The Survivalist Path - Cold Blooded]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25cf2686f77443e75488d4",
+      "taskName": "The Survivalist Path - Tough Guy",
+      "wikiTitle": "The Survivalist Path - Tough Guy",
+      "revisionId": 354472,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Huntsman Path - Controller; The Hermit] wiki=[Courtesy Visit; The Hermit; The Survivalist Path - Eagle-Owl; The Huntsman Path - Secured Perimeter]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac346a886f7744e1b083d67",
+      "taskName": "Rat Hunting",
+      "wikiTitle": "Rat Hunting",
+      "revisionId": 354289,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 3/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "626bd75e47ea7f506e5493c5",
+      "taskName": "Broadcast - Part 1",
+      "wikiTitle": "Broadcast - Part 1",
+      "revisionId": 353828,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "638fcd23dc65553116701d33",
+      "taskName": "Audit",
+      "wikiTitle": "Audit",
+      "revisionId": 353793,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Ballet Lover]"
+      ]
+    },
+    {
+      "taskId": "639136fa9444fb141f4e6eee",
+      "taskName": "Watching You",
+      "wikiTitle": "Watching You",
+      "revisionId": 354547,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Broadcast - Part 2]"
+      ]
+    },
+    {
+      "taskId": "65734c186dc1e402c80dc19e",
+      "taskName": "Dandies",
+      "wikiTitle": "Dandies",
+      "revisionId": 353911,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Ballet Lover]",
+        "canonical=[] wiki=[Drip-Out - Part 2]"
+      ]
+    },
+    {
+      "taskId": "65802b627b44fa5e14638899",
+      "taskName": "Nothing Fishy About This",
+      "wikiTitle": "Nothing Fishy About This",
+      "revisionId": 354213,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Big Sale]"
+      ]
+    },
+    {
+      "taskId": "666314b4d7f171c4c20226c3",
+      "taskName": "The Good Times - Part 1",
+      "wikiTitle": "The Good Times - Part 1",
+      "revisionId": 354429,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Shooting Cans]"
+      ]
+    },
+    {
+      "taskId": "669fa39b91b0a8c9680fc467",
+      "taskName": "Black Swan",
+      "wikiTitle": "Black Swan",
+      "revisionId": 353818,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Scout]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "675c085d59b0575973005f52",
+      "taskName": "Break the Deal",
+      "wikiTitle": "Break the Deal",
+      "revisionId": 353825,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "63913715f8e5dd32bf4e3aaa",
+      "taskName": "Broadcast - Part 2",
+      "wikiTitle": "Broadcast - Part 2",
+      "revisionId": 353829,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Broadcast - Part 3; Network Provider - Part 1] wiki=[Broadcast - Part 3; Surveillance; Watching You]"
+      ]
+    },
+    {
+      "taskId": "5d25e4b786f77408251c4bfc",
+      "taskName": "Fishing Place",
+      "wikiTitle": "Fishing Place",
+      "revisionId": 353992,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Nostalgia]",
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e4d586f77443e625e388",
+      "taskName": "Reserve",
+      "wikiTitle": "Reserve (quest)",
+      "revisionId": 354295,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Delicious Sausage]",
+        "canonical=[] wiki=[Pest Control]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "639135b04ed9512be67647d7",
+      "taskName": "Glory to CPSU",
+      "wikiTitle": "Glory to CPSU - Part 1",
+      "revisionId": 354048,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[You've Got Mail] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "5bc480a686f7741af0342e29",
+      "taskName": "The Tarkov Shooter - Part 4",
+      "wikiTitle": "The Tarkov Shooter - Part 4",
+      "revisionId": 355371,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e2d886f77442734d335e",
+      "taskName": "The Huntsman Path - Controller",
+      "wikiTitle": "The Huntsman Path - Controller",
+      "revisionId": 354438,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Survivalist Path - Tough Guy] wiki=[The Huntsman Path - Forest Cleaning]",
+        "canonical=[The Survivalist Path - Cold Blooded] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "61904daa7d0d857927447b9c",
+      "taskName": "The Hermit",
+      "wikiTitle": "The Hermit",
+      "revisionId": 354433,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5bc4826c86f774106d22d88b",
+      "taskName": "The Tarkov Shooter - Part 5",
+      "wikiTitle": "The Tarkov Shooter - Part 5",
+      "revisionId": 354484,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Tarkov Shooter - Part 4] wiki=[The Tarkov Shooter - Part 5]",
+        "canonical=[] wiki=[The Tarkov Shooter - Part 7]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5bc4836986f7740c0152911c",
+      "taskName": "The Tarkov Shooter - Part 5",
+      "wikiTitle": "The Tarkov Shooter - Part 5",
+      "revisionId": 354484,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Tarkov Shooter - Part 4] wiki=[The Tarkov Shooter - Part 5]",
+        "canonical=[The Tarkov Shooter - Part 6] wiki=[The Tarkov Shooter - Part 7]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25d2c186f77443e35162e5",
+      "taskName": "The Survivalist Path - Cold Blooded",
+      "wikiTitle": "The Survivalist Path - Cold Blooded",
+      "revisionId": 354467,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Huntsman Path - Controller] wiki=[The Survivalist Path - Wounded Beast]",
+        "canonical=[The Survivalist Path - Eagle-Owl] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "5d25e29d86f7740a22516326",
+      "taskName": "The Survivalist Path - Eagle-Owl",
+      "wikiTitle": "The Survivalist Path - Eagle-Owl",
+      "revisionId": 354469,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Survivalist Path - Cold Blooded] wiki=[The Survivalist Path - Tough Guy]",
+        "canonical=[The Survivalist Path - Junkie] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6391372c8ba6894d155e77d7",
+      "taskName": "Broadcast - Part 4",
+      "wikiTitle": "Broadcast - Part 4",
+      "revisionId": 353831,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Broadcast - Part 5] wiki=[Broadcast - Part 5; Slaughterhouse]"
+      ]
+    },
+    {
+      "taskId": "5969f90786f77420d2328015",
+      "taskName": "Charity",
+      "wikiTitle": "Charity",
+      "revisionId": 353853,
+      "fields": [
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Pharmacist]",
+        "canonical=false wiki=true",
+        "matched 0/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5edab736cc183c769d778bc2",
+      "taskName": "Colleagues",
+      "wikiTitle": "Colleagues",
+      "revisionId": 353882,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6179afd0bca27a099552e040",
+      "taskName": "Lost Contact",
+      "wikiTitle": "Lost Contact",
+      "revisionId": 354151,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Health Care Privacy - Part 2]",
+        "canonical=[Network Provider - Part 1] wiki=[Drug Trafficking]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a68667486f7742607157d28",
+      "taskName": "Health Care Privacy - Part 4",
+      "wikiTitle": "Health Care Privacy - Part 4",
+      "revisionId": 354067,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5a68669a86f774255929b4d4",
+      "taskName": "Health Care Privacy - Part 5",
+      "wikiTitle": "Health Care Privacy - Part 5",
+      "revisionId": 354068,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Health Care Privacy - Part 6] wiki=[Decontamination Service; Health Care Privacy - Part 6]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bb3d86f77411ea361a21",
+      "taskName": "Tracker",
+      "wikiTitle": "Tracker",
+      "revisionId": 354528,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6086c852c945025d41566124",
+      "taskName": "Revision - Reserve",
+      "wikiTitle": "Revision - Reserve",
+      "revisionId": 354695,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6179b4d1bca27a099552e04e",
+      "taskName": "Revision - Lighthouse",
+      "wikiTitle": "Revision - Lighthouse",
+      "revisionId": 354300,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Revision - Reserve]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6a5cd2178fd7c2b201032f3f",
+      "taskName": "Demonstration Model",
+      "wikiTitle": "Demonstration Model",
+      "revisionId": null,
+      "fields": [
+        "page"
+      ],
+      "severity": "blocker",
+      "details": [
+        "Wiki page was not returned"
+      ]
+    },
+    {
+      "taskId": "5a27bc1586f7741f6d40fa2f",
+      "taskName": "Wet Job - Part 3",
+      "wikiTitle": "Wet Job - Part 3",
+      "revisionId": 354554,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bc3686f7741c73584026",
+      "taskName": "Wet Job - Part 4",
+      "wikiTitle": "Wet Job - Part 4",
+      "revisionId": 354555,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "59c50c8886f7745fed3193bf",
+      "taskName": "The Punisher - Part 3",
+      "wikiTitle": "The Punisher - Part 3",
+      "revisionId": 355161,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ede55112c95834b583f052a",
+      "taskName": "The Bunker",
+      "wikiTitle": "The Bunker",
+      "revisionId": 354420,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60896bca6ee58f38c417d4f2",
+      "taskName": "No Place for Renegades",
+      "wikiTitle": "No Place for Renegades",
+      "revisionId": 354207,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Documents]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6179ac7511973d018217d0b9",
+      "taskName": "Easy Job",
+      "wikiTitle": "Easy Job",
+      "revisionId": 353952,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Punisher - Part 2]",
+        "canonical=[] wiki=[Reconnaissance]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60896888e4a85c72ef3fa300",
+      "taskName": "Classified Technologies",
+      "wikiTitle": "Classified Technologies",
+      "revisionId": 353874,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Revision - Reserve]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6179b4f16e9dd54ac275e407",
+      "taskName": "Missing Cargo",
+      "wikiTitle": "Missing Cargo",
+      "revisionId": 354173,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Long Road]",
+        "canonical=[] wiki=[Top Secret]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "64f5deac39e45b527a7c4232",
+      "taskName": "Job for a Patriot",
+      "wikiTitle": "Job for a Patriot",
+      "revisionId": 354123,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Power of Persuasion]",
+        "canonical=[] wiki=[Getting Some Air]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac244eb86f7741356335af1",
+      "taskName": "Gunsmith - M4A1",
+      "wikiTitle": "Gunsmith - M4A1",
+      "revisionId": 352206,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae3270f86f77445ba41d4dd",
+      "taskName": "Gunsmith - AKM",
+      "wikiTitle": "Gunsmith - AKM",
+      "revisionId": 353691,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6089732b59b92115597ad789",
+      "taskName": "Surplus Goods",
+      "wikiTitle": "Surplus Goods",
+      "revisionId": 354402,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Back Door]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6089736efa70fc097863b8f6",
+      "taskName": "Back Door",
+      "wikiTitle": "Back Door",
+      "revisionId": 353794,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Scout]",
+        "canonical=[] wiki=[Surplus Goods]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "67a097379f2068e74603c6ac",
+      "taskName": "Indisputable Authority",
+      "wikiTitle": "Indisputable Authority",
+      "revisionId": 355257,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Offensive Reconnaissance] wiki=[]",
+        "canonical=[Keeper's Word] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "608974d01a66564e74191fc0",
+      "taskName": "A Fuel Matter",
+      "wikiTitle": "A Fuel Matter",
+      "revisionId": 353744,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Network Provider - Part 1] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60e71dc67fcf9c556f325056",
+      "taskName": "Booze",
+      "wikiTitle": "Booze",
+      "revisionId": 353822,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 4/8 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "639135bbc115f907b14700a6",
+      "taskName": "Audiophile",
+      "wikiTitle": "Audiophile",
+      "revisionId": 353792,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Minibus; Ballet Lover]"
+      ]
+    },
+    {
+      "taskId": "6613f3007f6666d56807c929",
+      "taskName": "Drip-Out - Part 1",
+      "wikiTitle": "Drip-Out - Part 1",
+      "revisionId": 353947,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Minibus]"
+      ]
+    },
+    {
+      "taskId": "66151401efb0539ae10875ae",
+      "taskName": "Drip-Out - Part 1",
+      "wikiTitle": "Drip-Out - Part 1",
+      "revisionId": 353947,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Minibus]"
+      ]
+    },
+    {
+      "taskId": "5ae3280386f7742a41359364",
+      "taskName": "Gunsmith - AS VAL",
+      "wikiTitle": "Gunsmith - AS VAL",
+      "revisionId": 353694,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c0d4e61d09282029f53920e",
+      "taskName": "The Guide",
+      "wikiTitle": "The Guide",
+      "revisionId": 354432,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Wet Job - Part 6]",
+        "canonical=[] wiki=[The Cleaner]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "626bdcc3a371ee3a7a3514c5",
+      "taskName": "Stray Dogs",
+      "wikiTitle": "Stray Dogs",
+      "revisionId": 354395,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Trophy; The Huntsman Path - Sellout; The Huntsman Path - Woods Keeper]",
+        "canonical=false wiki=true",
+        "matched 1/3 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "63a9b36cc31b00242d28a99f",
+      "taskName": "Slaughterhouse",
+      "wikiTitle": "Slaughterhouse",
+      "revisionId": 354365,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Administrator; Broadcast - Part 4]"
+      ]
+    },
+    {
+      "taskId": "6a4532e48e82d8ffea0c3eae",
+      "taskName": "The Huntsman Path - Control",
+      "wikiTitle": "The Huntsman Path - Control",
+      "revisionId": null,
+      "fields": [
+        "page"
+      ],
+      "severity": "blocker",
+      "details": [
+        "Wiki page was not returned"
+      ]
+    },
+    {
+      "taskId": "5bc4856986f77454c317bea7",
+      "taskName": "The Tarkov Shooter - Part 6",
+      "wikiTitle": "The Tarkov Shooter - Part 6",
+      "revisionId": 354485,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Tarkov Shooter - Part 5] wiki=[The Tarkov Shooter - Part 6]",
+        "canonical=[The Tarkov Shooter - Part 7] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5eaaaa7c93afa0558f3b5a1c",
+      "taskName": "The Survivalist Path - Junkie",
+      "wikiTitle": "The Survivalist Path - Junkie",
+      "revisionId": 354470,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Survivalist Path - Eagle-Owl] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5bc4893c86f774626f5ebf3e",
+      "taskName": "The Tarkov Shooter - Part 7",
+      "wikiTitle": "The Tarkov Shooter - Part 7",
+      "revisionId": 354486,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Tarkov Shooter - Part 6] wiki=[The Tarkov Shooter - Part 7]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "675c1ff1a757ddd00404f0aa",
+      "taskName": "Unique Experience",
+      "wikiTitle": "Unique Experience",
+      "revisionId": 354537,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Easy-Breezy]",
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d4bec3486f7743cac246665",
+      "taskName": "Regulated Materials",
+      "wikiTitle": "Regulated Materials",
+      "revisionId": 354293,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "6574e0dedc0d635f633a5805",
+      "taskName": "Getting Some Air",
+      "wikiTitle": "Getting Some Air",
+      "revisionId": 354028,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Job for a Patriot]",
+        "canonical=[] wiki=[Easy-Breezy]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "67b45467814ab0ffa000c7e7",
+      "taskName": "The Art of Explosion",
+      "wikiTitle": "The Art of Explosion",
+      "revisionId": 354416,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Grenadier]"
+      ]
+    },
+    {
+      "taskId": "59ca264786f77445a80ed044",
+      "taskName": "The Punisher - Part 4",
+      "wikiTitle": "The Punisher - Part 4",
+      "revisionId": 355189,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Punisher - Part 5; Network Provider - Part 1] wiki=[The Punisher - Part 5]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59ca29fb86f77445ab465c87",
+      "taskName": "The Punisher - Part 5",
+      "wikiTitle": "The Punisher - Part 5",
+      "revisionId": 355167,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59ca2eb686f77445a80ed049",
+      "taskName": "The Punisher - Part 6",
+      "wikiTitle": "The Punisher - Part 6",
+      "revisionId": 355193,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gendarmerie - Mall Cop; The Choice] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "64e7b99017ab941a6f7bf9d7",
+      "taskName": "Gendarmerie - Mall Cop",
+      "wikiTitle": "Gendarmerie - Mall Cop",
+      "revisionId": 354833,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Punisher - Part 6] wiki=[]",
+        "canonical=[Gendarmerie - Tickets, Please] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "64e7b9a4aac4cd0a726562cb",
+      "taskName": "Gendarmerie - Tickets, Please",
+      "wikiTitle": "Gendarmerie - Tickets, Please",
+      "revisionId": 354834,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gendarmerie - Mall Cop] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "5c0d1c4cd0928202a02a6f5c",
+      "taskName": "Decontamination Service",
+      "wikiTitle": "Decontamination Service",
+      "revisionId": 354828,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5edac020218d181e29451446",
+      "taskName": "Samples",
+      "wikiTitle": "Samples",
+      "revisionId": 354317,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Anesthesia; Fishing Gear]",
+        "canonical=[] wiki=[TerraGroup Employee]",
+        "canonical=false wiki=true",
+        "matched 7/14 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "63a9b229813bba58a50c9ee5",
+      "taskName": "Worst Job in the World",
+      "wikiTitle": "Worst Job in the World",
+      "revisionId": 354566,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Revision - Streets of Tarkov; Wet Job - Part 5]"
+      ]
+    },
+    {
+      "taskId": "66aba85403e0ee3101042877",
+      "taskName": "Beneath The Streets",
+      "wikiTitle": "Beneath The Streets",
+      "revisionId": 353809,
+      "fields": [
+        "objectiveOptionality"
+      ],
+      "severity": "blocker",
+      "details": [
+        "Canonical and Wiki optionality disagree"
+      ]
+    },
+    {
+      "taskId": "669fa3a3ad7f1eac2607ed48",
+      "taskName": "Health Care Privacy - Part 6",
+      "wikiTitle": "Health Care Privacy - Part 6",
+      "revisionId": 355014,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bc6986f7741c7358402b",
+      "taskName": "Wet Job - Part 5",
+      "wikiTitle": "Wet Job - Part 5",
+      "revisionId": 354556,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Wet Job - Part 6] wiki=[Wet Job - Part 6; Worst Job in the World]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bc8586f7741b543d8ea4",
+      "taskName": "Wet Job - Part 6",
+      "wikiTitle": "Wet Job - Part 6",
+      "revisionId": 354771,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Psycho Sniper; The Guide]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c0bbaa886f7746941031d82",
+      "taskName": "Bullshit",
+      "wikiTitle": "Bullshit",
+      "revisionId": 355355,
+      "fields": [
+        "objectiveOptionality"
+      ],
+      "severity": "blocker",
+      "details": [
+        "Canonical and Wiki optionality disagree"
+      ]
+    },
+    {
+      "taskId": "5c0bc91486f7746ab41857a2",
+      "taskName": "Silent Caliber",
+      "wikiTitle": "Silent Caliber",
+      "revisionId": 354362,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Bullshit]",
+        "canonical=[] wiki=[Connections Up North]",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "60e71c48c1bfa3050473b8e5",
+      "taskName": "Crisis",
+      "wikiTitle": "Crisis",
+      "revisionId": 353909,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "671a59e43d73dac1360765cc",
+      "taskName": "Dangerous Props",
+      "wikiTitle": "Dangerous Props",
+      "revisionId": 353912,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5c0be13186f7746f016734aa",
+      "taskName": "Psycho Sniper",
+      "wikiTitle": "Psycho Sniper",
+      "revisionId": 354282,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Wet Job - Part 6]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60e71d23c1bfa3050473b8e6",
+      "taskName": "Calibration",
+      "wikiTitle": "Calibration",
+      "revisionId": 353839,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Chemistry Closet]",
+        "canonical=[] wiki=[The Courier]"
+      ]
+    },
+    {
+      "taskId": "639872fe8871e1272b10ccf6",
+      "taskName": "Gunsmith Master - Part 1",
+      "wikiTitle": "Gunsmith Master - Part 1",
+      "revisionId": 352957,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 2] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac242ab86f77412464f68b4",
+      "taskName": "Gunsmith Master - Part 3",
+      "wikiTitle": "Gunsmith Master - Part 3",
+      "revisionId": 352817,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 2] wiki=[]",
+        "canonical=[Gunsmith Master - Part 4] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac244c486f77413e12cf945",
+      "taskName": "Gunsmith Master - Part 2",
+      "wikiTitle": "Gunsmith Master - Part 2",
+      "revisionId": 354696,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 1] wiki=[]",
+        "canonical=[Gunsmith Master - Part 3] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b47749f86f7746c5d6a5fd4",
+      "taskName": "Gunsmith Master - Part 4",
+      "wikiTitle": "Gunsmith Master - Part 4",
+      "revisionId": 352848,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 3] wiki=[]",
+        "canonical=[Gunsmith Master - Part 5] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b477b6f86f7747290681823",
+      "taskName": "Gunsmith Master - Part 5",
+      "wikiTitle": "Gunsmith Master - Part 5",
+      "revisionId": 352605,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 4] wiki=[]",
+        "canonical=[Gunsmith Master - Part 6] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b477f7686f7744d1b23c4d2",
+      "taskName": "Gunsmith Master - Part 7",
+      "wikiTitle": "Gunsmith Master - Part 7",
+      "revisionId": 352606,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 6] wiki=[]",
+        "canonical=[Gunsmith Master - Part 8] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b47825886f77468074618d3",
+      "taskName": "Gunsmith Master - Part 9",
+      "wikiTitle": "Gunsmith Master - Part 9",
+      "revisionId": 353720,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 8] wiki=[]",
+        "canonical=[Gunsmith Master - Part 10] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "639873003693c63d86328f25",
+      "taskName": "Gunsmith Master - Part 6",
+      "wikiTitle": "Gunsmith Master - Part 6",
+      "revisionId": 352849,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 5] wiki=[]",
+        "canonical=[Gunsmith Master - Part 7] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "63987301e11ec11ff5504036",
+      "taskName": "Gunsmith Master - Part 8",
+      "wikiTitle": "Gunsmith Master - Part 8",
+      "revisionId": 353719,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 7] wiki=[]",
+        "canonical=[Gunsmith Master - Part 9] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "64f83bb69878a0569d6ecfbe",
+      "taskName": "Gunsmith Master - Part 10",
+      "wikiTitle": "Gunsmith Master - Part 10",
+      "revisionId": 353718,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 9] wiki=[]",
+        "canonical=[Gunsmith Master - Part 11] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "64f83bcdde58fc437700d8fa",
+      "taskName": "Gunsmith Master - Part 11",
+      "wikiTitle": "Gunsmith Master - Part 11",
+      "revisionId": 353716,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 10] wiki=[]",
+        "canonical=[Gunsmith Master - Part 12] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "64f83bd983cfca080a362c82",
+      "taskName": "Gunsmith Master - Part 13",
+      "wikiTitle": "Gunsmith Master - Part 13",
+      "revisionId": 353714,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 12] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "676529af9c90953d090882e7",
+      "taskName": "Gunsmith Master - Part 12",
+      "wikiTitle": "Gunsmith Master - Part 12",
+      "revisionId": 353715,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Gunsmith Master - Part 11] wiki=[]",
+        "canonical=[Gunsmith Master - Part 13] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "5c1141f386f77430ff393792",
+      "taskName": "Antique Enthusiast",
+      "wikiTitle": "Antique Enthusiast",
+      "revisionId": 353782,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 0/5 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5e381b0286f77420e3417a74",
+      "taskName": "Textile - Part 1",
+      "wikiTitle": "Textile - Part 1",
+      "revisionId": 354413,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Sew it Good - Part 4]",
+        "matched 2/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5e383a6386f77465910ce1f3",
+      "taskName": "Textile - Part 1",
+      "wikiTitle": "Textile - Part 1",
+      "revisionId": 354413,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Sew it Good - Part 4]",
+        "matched 2/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "6613f307fca4f2f386029409",
+      "taskName": "Drip-Out - Part 2",
+      "wikiTitle": "Drip-Out - Part 2",
+      "revisionId": 353948,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Dandies]"
+      ]
+    },
+    {
+      "taskId": "6615141bfda04449120269a7",
+      "taskName": "Drip-Out - Part 2",
+      "wikiTitle": "Drip-Out - Part 2",
+      "revisionId": 353948,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Dandies]"
+      ]
+    },
+    {
+      "taskId": "5c51aac186f77432ea65c552",
+      "taskName": "Collector",
+      "wikiTitle": "Collector",
+      "revisionId": 355368,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Shooter Born in Heaven; Sew it Good - Part 2; Postman Pat - Part 2; Chemical - Part 3; The Tarkov Shooter - Part 4] wiki=[Collector]"
+      ]
+    },
+    {
+      "taskId": "5e4d4ac186f774264f758336",
+      "taskName": "Textile - Part 2",
+      "wikiTitle": "Textile - Part 2",
+      "revisionId": 354414,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 3/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5e4d515e86f77438b2195244",
+      "taskName": "Textile - Part 2",
+      "wikiTitle": "Textile - Part 2",
+      "revisionId": 354414,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 3/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "666314a50aa5c7436c00908a",
+      "taskName": "Old Patterns",
+      "wikiTitle": "Old Patterns",
+      "revisionId": 354219,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "60e71b62a0beca400d69efc4",
+      "taskName": "Escort",
+      "wikiTitle": "Escort",
+      "revisionId": 353959,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Punisher - Part 6]"
+      ]
+    },
+    {
+      "taskId": "67af4c169d95ad16e004fd86",
+      "taskName": "Safety Guarantee",
+      "wikiTitle": "Safety Guarantee",
+      "revisionId": 354925,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[A Life Lesson] wiki=[Profit Retention]"
+      ]
+    },
+    {
+      "taskId": "67af4c1991ee75c6d7060a16",
+      "taskName": "Get a Foothold",
+      "wikiTitle": "Get a Foothold",
+      "revisionId": 354930,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Consolation Prize]"
+      ]
+    },
+    {
+      "taskId": "67af4c1a6c3ebfd8e6034916",
+      "taskName": "Profit Retention",
+      "wikiTitle": "Profit Retention",
+      "revisionId": 354926,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[A Life Lesson] wiki=[Safety Guarantee]",
+        "canonical=[] wiki=[A Life Lesson]"
+      ]
+    },
+    {
+      "taskId": "67af4c1cc0e59d55e2010b97",
+      "taskName": "A Life Lesson",
+      "wikiTitle": "A Life Lesson",
+      "revisionId": 354927,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Safety Guarantee] wiki=[Profit Retention]",
+        "canonical=[Profit Retention] wiki=[Consolation Prize]"
+      ]
+    },
+    {
+      "taskId": "60e71e8ed54b755a3b53eb67",
+      "taskName": "The Huntsman Path - Relentless",
+      "wikiTitle": "The Huntsman Path - Relentless",
+      "revisionId": 354446,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 0/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5936d90786f7742b1420ba5b",
+      "taskName": "Debut",
+      "wikiTitle": "Debut",
+      "revisionId": 355098,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5936da9e86f7742d65037edf",
+      "taskName": "Background Check",
+      "wikiTitle": "Background Check",
+      "revisionId": 355097,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59674eb386f774539f14813a",
+      "taskName": "Delivery From the Past",
+      "wikiTitle": "Delivery From the Past",
+      "revisionId": 355108,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5967530a86f77462ba22226b",
+      "taskName": "Bad Rep Evidence",
+      "wikiTitle": "Bad Rep Evidence",
+      "revisionId": 355122,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59675ea386f77414b32bded2",
+      "taskName": "Postman Pat - Part 1",
+      "wikiTitle": "Postman Pat - Part 1",
+      "revisionId": 355137,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Postman Pat - Part 2] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "596760e186f7741e11214d58",
+      "taskName": "Postman Pat - Part 2",
+      "wikiTitle": "Postman Pat - Part 2",
+      "revisionId": 354256,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Collector] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "5967725e86f774601a446662",
+      "taskName": "Shaking Up the Teller",
+      "wikiTitle": "Shaking Up the Teller",
+      "revisionId": 355147,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5967733e86f774602332fc84",
+      "taskName": "Shortage",
+      "wikiTitle": "Shortage",
+      "revisionId": 354358,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "59689ee586f7740d1570bbd5",
+      "taskName": "Sanitary Standards",
+      "wikiTitle": "Sanitary Standards",
+      "revisionId": 354318,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59689fbd86f7740d137ebfc4",
+      "taskName": "Operation Aquarius",
+      "wikiTitle": "Operation Aquarius",
+      "revisionId": 354224,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5969f9e986f7741dde183a50",
+      "taskName": "Pharmacist",
+      "wikiTitle": "Pharmacist",
+      "revisionId": 354248,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[General Wares; Health Care Privacy - Part 1; Car Repair; Disease History; Population Census; Supply Plans]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "596a0e1686f7741ddf17dbee",
+      "taskName": "Supply Plans",
+      "wikiTitle": "Supply Plans",
+      "revisionId": 354401,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Pharmacist]",
+        "canonical=[] wiki=[The Huntsman Path - Woods Keeper]"
+      ]
+    },
+    {
+      "taskId": "596a1e6c86f7741ddc2d3206",
+      "taskName": "General Wares",
+      "wikiTitle": "General Wares",
+      "revisionId": 354025,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "596a218586f77420d232807c",
+      "taskName": "Car Repair",
+      "wikiTitle": "Car Repair",
+      "revisionId": 353843,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Pharmacist]",
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "596b36c586f77450d6045ad2",
+      "taskName": "Supplier",
+      "wikiTitle": "Supplier",
+      "revisionId": 354399,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 0/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "596b43fb86f77457ca186186",
+      "taskName": "The Extortionist",
+      "wikiTitle": "The Extortionist",
+      "revisionId": 354428,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Supplier]",
+        "canonical=[] wiki=[What’s on the Flash Drive?]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "596b455186f77457cb50eccb",
+      "taskName": "Stirrup",
+      "wikiTitle": "Stirrup",
+      "revisionId": 354392,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5979ed3886f77431307dc512",
+      "taskName": "What’s on the Flash Drive?",
+      "wikiTitle": "What’s on the Flash Drive?",
+      "revisionId": 354559,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Extortionist]",
+        "canonical=[] wiki=[Golden Swag]",
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5979eee086f774311955e614",
+      "taskName": "Golden Swag",
+      "wikiTitle": "Golden Swag",
+      "revisionId": 354051,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[What’s on the Flash Drive?]",
+        "canonical=[] wiki=[Chemical - Part 1]",
+        "canonical=false wiki=true",
+        "matched 1/3 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5979f8bb86f7743ec214c7a6",
+      "taskName": "Polikhim Hobo",
+      "wikiTitle": "Polikhim Hobo",
+      "revisionId": 355295,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5979f9ba86f7740f6c3fe9f2",
+      "taskName": "Chemical - Part 1",
+      "wikiTitle": "Chemical - Part 1",
+      "revisionId": 353855,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Golden Swag]",
+        "canonical=[Chemical - Part 2] wiki=[Chemical - Part 2; Polikhim Hobo]"
+      ]
+    },
+    {
+      "taskId": "59c124d686f774189b3c843f",
+      "taskName": "Oil Run",
+      "wikiTitle": "Oil Run",
+      "revisionId": 355148,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59c50a9e86f7745fef66f4ff",
+      "taskName": "The Punisher - Part 2",
+      "wikiTitle": "The Punisher - Part 2",
+      "revisionId": 355151,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59c512ad86f7741f0d09de9b",
+      "taskName": "The Punisher - Part 1",
+      "wikiTitle": "The Punisher - Part 1",
+      "revisionId": 355191,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "59ca1a6286f774509a270942",
+      "taskName": "Ironclad Proof",
+      "wikiTitle": "Ironclad Proof",
+      "revisionId": 354118,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Chemical - Part 4; Out of Curiosity]",
+        "matched 0/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5a0327ba86f77456b9154236",
+      "taskName": "Fuel Shortage",
+      "wikiTitle": "Fuel Shortage",
+      "revisionId": 354019,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a03296886f774569778596a",
+      "taskName": "I Need More Power",
+      "wikiTitle": "I Need More Power",
+      "revisionId": 354097,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a0449d586f77474e66227b7",
+      "taskName": "Master Key",
+      "wikiTitle": "Master Key",
+      "revisionId": 354166,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27b7a786f774579c3eb376",
+      "taskName": "Tigr Safari",
+      "wikiTitle": "Tigr Safari",
+      "revisionId": 354516,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Fishing Gear]",
+        "canonical=[] wiki=[Scrap Metal]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27b7d686f77460d847e6a6",
+      "taskName": "Scrap Metal",
+      "wikiTitle": "Scrap Metal",
+      "revisionId": 354326,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Tigr Safari]",
+        "canonical=[] wiki=[Eagle Eye]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27b80086f774429a5d7e20",
+      "taskName": "Eagle Eye",
+      "wikiTitle": "Eagle Eye",
+      "revisionId": 353951,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Scrap Metal]",
+        "canonical=[] wiki=[Humanitarian Supplies]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27b87686f77460de0252a8",
+      "taskName": "Humanitarian Supplies",
+      "wikiTitle": "Humanitarian Supplies",
+      "revisionId": 354089,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27ba1c86f77461ea5a3c56",
+      "taskName": "Weapons Circulation",
+      "wikiTitle": "Weapons Circulation",
+      "revisionId": 354549,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bafb86f7741c73584017",
+      "taskName": "Chemical Experiments",
+      "wikiTitle": "Chemical Experiments",
+      "revisionId": 353859,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27bb1e86f7741f27621b7e",
+      "taskName": "Cargo X",
+      "wikiTitle": "Cargo X",
+      "revisionId": 353844,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5a27c99a86f7747d2c6bdd8e",
+      "taskName": "Friend From the West",
+      "wikiTitle": "Friend From the West",
+      "revisionId": 354013,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5a68661a86f774500f48afb0",
+      "taskName": "Health Care Privacy - Part 1",
+      "wikiTitle": "Health Care Privacy - Part 1",
+      "revisionId": 354064,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Pharmacist]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac23c6186f7741247042bad",
+      "taskName": "Gunsmith - MP-133",
+      "wikiTitle": "Gunsmith - MP-133",
+      "revisionId": 352898,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac2426c86f774138762edfe",
+      "taskName": "Gunsmith - AKS-74U",
+      "wikiTitle": "Gunsmith - AKS-74U",
+      "revisionId": 355239,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac2428686f77412450b42bf",
+      "taskName": "Gunsmith - HK MP5",
+      "wikiTitle": "Gunsmith - HK MP5",
+      "revisionId": 352572,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac345dc86f774288030817f",
+      "taskName": "Playing the Market",
+      "wikiTitle": "Playing the Market",
+      "revisionId": 354250,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac3462b86f7741d6118b983",
+      "taskName": "Farming",
+      "wikiTitle": "Farming",
+      "revisionId": 353979,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ac3464c86f7741d651d6877",
+      "taskName": "Semiconductor Crisis",
+      "wikiTitle": "Semiconductor Crisis",
+      "revisionId": 354334,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ac3467986f7741d6224abc2",
+      "taskName": "Ill-Wisher",
+      "wikiTitle": "Ill-Wisher",
+      "revisionId": 354100,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ac3475486f7741d6224abd3",
+      "taskName": "Bad Habit",
+      "wikiTitle": "Bad Habit",
+      "revisionId": 353798,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ac3477486f7741d651d6885",
+      "taskName": "Scout",
+      "wikiTitle": "Scout",
+      "revisionId": 354325,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae3267986f7742a413592fe",
+      "taskName": "Gunsmith - Model 870",
+      "wikiTitle": "Gunsmith - Model 870",
+      "revisionId": 353702,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae3277186f7745973054106",
+      "taskName": "Gunsmith - AKS-74N",
+      "wikiTitle": "Gunsmith - AKS-74N",
+      "revisionId": 353698,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae327c886f7745c7b3f2f3f",
+      "taskName": "Gunsmith - AK-105",
+      "wikiTitle": "Gunsmith - AK-105",
+      "revisionId": 355240,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Network Provider - Part 1] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae448bf86f7744d733e55ee",
+      "taskName": "Make ULTRA Great Again",
+      "wikiTitle": "Make ULTRA Great Again",
+      "revisionId": 354163,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae448e586f7744dcf0c2a67",
+      "taskName": "Big Sale",
+      "wikiTitle": "Big Sale",
+      "revisionId": 353816,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae448f286f77448d73c0131",
+      "taskName": "Fuel Crisis",
+      "wikiTitle": "Fuel Crisis",
+      "revisionId": 354889,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae4490786f7744ca822adcc",
+      "taskName": "Dressed to Kill",
+      "wikiTitle": "Dressed to Kill",
+      "revisionId": 353946,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ae4493486f7744efa289417",
+      "taskName": "Inventory Files",
+      "wikiTitle": "Inventory Files",
+      "revisionId": 354117,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae4493d86f7744b8e15aa8f",
+      "taskName": "A Big Loss",
+      "wikiTitle": "A Big Loss",
+      "revisionId": 353741,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Network Provider - Part 1] wiki=[]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae4495086f77443c122bc40",
+      "taskName": "Sew it Good - Part 1",
+      "wikiTitle": "Sew it Good - Part 1",
+      "revisionId": 354340,
+      "fields": [
+        "leadsTo",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Sew it Good - Part 2] wiki=[]",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ae4495c86f7744e87761355",
+      "taskName": "Sew it Good - Part 3",
+      "wikiTitle": "Sew it Good - Part 3",
+      "revisionId": 354342,
+      "fields": [
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Sew it Good - Part 4] wiki=[Sew it Good - Part 4; The Key to Success]",
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ae4496986f774459e77beb6",
+      "taskName": "Sew it Good - Part 4",
+      "wikiTitle": "Sew it Good - Part 4",
+      "revisionId": 354343,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Sew it Good - Part 3] wiki=[]",
+        "canonical=false wiki=true",
+        "matched 0/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ae4497b86f7744cf402ed00",
+      "taskName": "Sew it Good - Part 2",
+      "wikiTitle": "Sew it Good - Part 2",
+      "revisionId": 355369,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Collector; Sew it Good - Part 3] wiki=[Textile - Part 1; Sew it Good - Part 3; Collector]"
+      ]
+    },
+    {
+      "taskId": "5ae4498786f7744bde357695",
+      "taskName": "The Key to Success",
+      "wikiTitle": "The Key to Success",
+      "revisionId": 354453,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Sew it Good - Part 2]",
+        "canonical=[] wiki=[Supervisor]",
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5ae449b386f77446d8741719",
+      "taskName": "Gratitude",
+      "wikiTitle": "Gratitude",
+      "revisionId": 354053,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae449c386f7744bde357697",
+      "taskName": "Pathfinder",
+      "wikiTitle": "Pathfinder",
+      "revisionId": 354238,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Gratitude]",
+        "canonical=[] wiki=[Supervisor; The Huntsman Path - Sellout]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5ae449d986f774453a54a7e1",
+      "taskName": "Supervisor",
+      "wikiTitle": "Supervisor",
+      "revisionId": 354397,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 3/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5b47799d86f7746c5d6a5fd8",
+      "taskName": "Gunsmith - MPX",
+      "wikiTitle": "Gunsmith - MPX",
+      "revisionId": 353681,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b47891f86f7744d1b23c571",
+      "taskName": "Living High is Not a Crime",
+      "wikiTitle": "Living High is Not a Crime",
+      "revisionId": 354148,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5b478b1886f7744d1b23c57d",
+      "taskName": "Hot Delivery",
+      "wikiTitle": "Hot Delivery",
+      "revisionId": 354859,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Gratitude]",
+        "canonical=[] wiki=[Scavenger]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b478d0f86f7744d190d91b5",
+      "taskName": "Minibus",
+      "wikiTitle": "Minibus",
+      "revisionId": 354171,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b478eca86f7744642012254",
+      "taskName": "Vitamins",
+      "wikiTitle": "Vitamins",
+      "revisionId": 354544,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 3/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5b478ff486f7744d184ecbbf",
+      "taskName": "Supplements",
+      "wikiTitle": "Supplements",
+      "revisionId": 354398,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 3/6 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5b47926a86f7747ccc057c15",
+      "taskName": "Informed Means Armed",
+      "wikiTitle": "Informed Means Armed",
+      "revisionId": 354111,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Setup]",
+        "canonical=[] wiki=[Chumming]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5b4794cb86f774598100d5d4",
+      "taskName": "Metal Birds",
+      "wikiTitle": "Metal Birds",
+      "revisionId": 354170,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5bc4776586f774512d07cf05",
+      "taskName": "The Tarkov Shooter - Part 1",
+      "wikiTitle": "The Tarkov Shooter - Part 1",
+      "revisionId": 354480,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Acquaintance]",
+        "canonical=true wiki=false"
+      ]
+    },
+    {
+      "taskId": "5c0bd01e86f7747cdd799e56",
+      "taskName": "Insomnia",
+      "wikiTitle": "Insomnia",
+      "revisionId": 354113,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c0bd94186f7747a727f09b2",
+      "taskName": "The Tarkov Import",
+      "wikiTitle": "The Tarkov Import",
+      "revisionId": 354478,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c0d0f1886f77457b8210226",
+      "taskName": "From Hand to Hand",
+      "wikiTitle": "From Hand to Hand",
+      "revisionId": 354016,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 0/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5c0d4c12d09282029f539173",
+      "taskName": "Peacekeeping Mission",
+      "wikiTitle": "Peacekeeping Mission",
+      "revisionId": 354241,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c10f94386f774227172c572",
+      "taskName": "Small Things, Big Help",
+      "wikiTitle": "Small Things, Big Help",
+      "revisionId": 354369,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c1128e386f7746565181106",
+      "taskName": "Fertilizers",
+      "wikiTitle": "Fertilizers",
+      "revisionId": 353982,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5c112d7e86f7740d6f647486",
+      "taskName": "Scavenger",
+      "wikiTitle": "Scavenger",
+      "revisionId": 354324,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Hot Delivery]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c1234c286f77406fa13baeb",
+      "taskName": "Setup",
+      "wikiTitle": "Setup",
+      "revisionId": 354339,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5c139eb686f7747878361a6f",
+      "taskName": "Import",
+      "wikiTitle": "Import",
+      "revisionId": 354104,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d2495a886f77425cd51e403",
+      "taskName": "Introduction",
+      "wikiTitle": "Introduction",
+      "revisionId": 354116,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d24b81486f77439c92d6ba8",
+      "taskName": "Acquaintance",
+      "wikiTitle": "Acquaintance",
+      "revisionId": 353755,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Introduction]",
+        "canonical=[] wiki=[Swift; First Aid; The Huntsman Path - Woods Keeper]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25e2b486f77409de05bba0",
+      "taskName": "The Huntsman Path - Secured Perimeter",
+      "wikiTitle": "The Huntsman Path - Secured Perimeter",
+      "revisionId": 354448,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e2c386f77443e7549029",
+      "taskName": "The Huntsman Path - Trophy",
+      "wikiTitle": "The Huntsman Path - Trophy",
+      "revisionId": 354450,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Secured Perimeter]",
+        "canonical=[] wiki=[Stray Dogs; The Huntsman Path - Relentless]",
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e2cc86f77443e47ae019",
+      "taskName": "The Huntsman Path - Forest Cleaning",
+      "wikiTitle": "The Huntsman Path - Forest Cleaning",
+      "revisionId": 354442,
+      "fields": [
+        "leadsTo",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Network Provider - Part 1] wiki=[]",
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e2e286f77444001e2e48",
+      "taskName": "The Huntsman Path - Sellout",
+      "wikiTitle": "The Huntsman Path - Sellout",
+      "revisionId": 354449,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25e2ee86f77443e35162ea",
+      "taskName": "The Huntsman Path - Woods Keeper",
+      "wikiTitle": "The Huntsman Path - Woods Keeper",
+      "revisionId": 354451,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/3 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e43786f7740a212217fa",
+      "taskName": "The Huntsman Path - Justice",
+      "wikiTitle": "The Huntsman Path - Justice",
+      "revisionId": 354443,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Secured Perimeter]",
+        "canonical=false wiki=true",
+        "matched 0/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e44386f77409453bce7b",
+      "taskName": "The Huntsman Path - Angry Watchman",
+      "wikiTitle": "The Huntsman Path - Angry Watchman",
+      "revisionId": 354436,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Forest Cleaning]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25e44f86f77443e625e385",
+      "taskName": "The Huntsman Path - Eraser",
+      "wikiTitle": "The Huntsman Path - Eraser",
+      "revisionId": 354440,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 0/3 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5d25e45e86f77408251c4bfa",
+      "taskName": "The Huntsman Path - Liberation",
+      "wikiTitle": "The Huntsman Path - Liberation",
+      "revisionId": 354444,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25e46e86f77409453bce7c",
+      "taskName": "First Aid",
+      "wikiTitle": "First Aid",
+      "revisionId": 353987,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Acquaintance]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25e48186f77443e625e386",
+      "taskName": "Courtesy Visit",
+      "wikiTitle": "Courtesy Visit",
+      "revisionId": 353903,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Survivalist Path - Tough Guy]",
+        "canonical=[Network Provider - Part 1] wiki=[Nostalgia]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25e4ad86f77443e625e387",
+      "taskName": "Nostalgia",
+      "wikiTitle": "Nostalgia",
+      "revisionId": 354210,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Courtesy Visit]",
+        "canonical=[] wiki=[Fishing Place; Forester's Duty]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5d25e4ca86f77409dd5cdf2c",
+      "taskName": "Hunting Trip",
+      "wikiTitle": "Hunting Trip",
+      "revisionId": 354090,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Woods Keeper]",
+        "canonical=[] wiki=[Connections Up North]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5eda19f0edce541157209cee",
+      "taskName": "Anesthesia",
+      "wikiTitle": "Anesthesia",
+      "revisionId": 353780,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Shaking Up the Teller]",
+        "canonical=[] wiki=[Rigged Game; Samples; Chemistry Closet]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5edab4b1218d181e29451435",
+      "taskName": "The Huntsman Path - Sadist",
+      "wikiTitle": "The Huntsman Path - Sadist",
+      "revisionId": 354447,
+      "fields": [
+        "leadsTo",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[A Difficult Choice] wiki=[]",
+        "matched 0/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5edaba7c0c502106f869bc02",
+      "taskName": "Tarkov-Style Diplomacy",
+      "wikiTitle": "Tarkov-Style Diplomacy",
+      "revisionId": 354410,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 2/4 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "5edabd13218d181e29451442",
+      "taskName": "Rigged Game",
+      "wikiTitle": "Rigged Game",
+      "revisionId": 354305,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5edac34d0bb72a50635c2bfa",
+      "taskName": "A Difficult Choice",
+      "wikiTitle": "A Difficult Choice",
+      "revisionId": 353743,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[The Huntsman Path - Sadist] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "5edac63b930f5454f51e128b",
+      "taskName": "TerraGroup Employee",
+      "wikiTitle": "TerraGroup Employee",
+      "revisionId": 354412,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5f04886a3937dc337a6b8238",
+      "taskName": "Chemistry Closet",
+      "wikiTitle": "Chemistry Closet",
+      "revisionId": 353860,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "5fd9fad9c1ce6b1a3b486d00",
+      "taskName": "Search Mission",
+      "wikiTitle": "Search Mission",
+      "revisionId": 354327,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Debut]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "600302d73b897b11364cd161",
+      "taskName": "All This Filth...",
+      "wikiTitle": "All This Filth...",
+      "revisionId": 353776,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Woods Keeper]",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "60896b7bfa70fc097863b8f5",
+      "taskName": "Documents",
+      "wikiTitle": "Documents",
+      "revisionId": 353936,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[No Place for Renegades]",
+        "canonical=[] wiki=[Special Comms]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60896e28e4a85c72ef3fa301",
+      "taskName": "Disease History",
+      "wikiTitle": "Disease History",
+      "revisionId": 353931,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Pharmacist]",
+        "canonical=[] wiki=[Seaside Vacation]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6089743983426423753cd58a",
+      "taskName": "Safe Corridor",
+      "wikiTitle": "Safe Corridor",
+      "revisionId": 354313,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Chemical - Part 4; Out of Curiosity; Big Customer]",
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "608974af4b05530f55550c21",
+      "taskName": "Reserve Expert",
+      "wikiTitle": "Reserve Expert",
+      "revisionId": 354687,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "608a768d82e40b3c727fd17d",
+      "taskName": "Pest Control",
+      "wikiTitle": "Pest Control",
+      "revisionId": 354245,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60c0c018f7afb4354815096a",
+      "taskName": "The Huntsman Path - Factory Chief",
+      "wikiTitle": "The Huntsman Path - Factory Chief",
+      "revisionId": 354441,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Scout; The Huntsman Path - Forest Cleaning]",
+        "canonical=[] wiki=[The Huntsman Path - Relentless]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60e71b9bbd90872cb85440f3",
+      "taskName": "Capturing Outposts",
+      "wikiTitle": "Capturing Outposts",
+      "revisionId": 353842,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Punisher - Part 6]"
+      ]
+    },
+    {
+      "taskId": "60e71bb4e456d449cd47ca75",
+      "taskName": "Intimidator",
+      "wikiTitle": "Intimidator",
+      "revisionId": 354114,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Punisher - Part 6]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "60e71c11d54b755a3b53eb65",
+      "taskName": "Night Sweep",
+      "wikiTitle": "Night Sweep",
+      "revisionId": 354193,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 1/3 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "60e71c9ad54b755a3b53eb66",
+      "taskName": "The Cleaner",
+      "wikiTitle": "The Cleaner",
+      "revisionId": 354423,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Guide]"
+      ]
+    },
+    {
+      "taskId": "60e71ccb5688f6424c7bfec4",
+      "taskName": "Trophies",
+      "wikiTitle": "Trophies",
+      "revisionId": 354531,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Forest Cleaning]",
+        "canonical=[] wiki=[Special Equipment]"
+      ]
+    },
+    {
+      "taskId": "60e71ce009d7c801eb0c0ec6",
+      "taskName": "Special Equipment",
+      "wikiTitle": "Special Equipment",
+      "revisionId": 355249,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 5/10 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "6179ad0a6e9dd54ac275e3f2",
+      "taskName": "The Huntsman Path - Outcasts",
+      "wikiTitle": "The Huntsman Path - Outcasts",
+      "revisionId": 354445,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Forest Cleaning]",
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "6179ad56c760af5ad2053587",
+      "taskName": "Seaside Vacation",
+      "wikiTitle": "Seaside Vacation",
+      "revisionId": 354328,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Disease History]",
+        "canonical=[Network Provider - Part 1] wiki=[Abandoned Cargo]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6179aff8f57fb279792c60a1",
+      "taskName": "Overpopulation",
+      "wikiTitle": "Overpopulation",
+      "revisionId": 354230,
+      "fields": [
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true",
+        "matched 1/2 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "6179b3a12153c15e937d52bc",
+      "taskName": "Energy Crisis",
+      "wikiTitle": "Energy Crisis",
+      "revisionId": 353957,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6179b3bdc7560e13d23eeb8d",
+      "taskName": "Corporate Secrets",
+      "wikiTitle": "Corporate Secrets",
+      "revisionId": 353901,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6179b5b06e9dd54ac275e409",
+      "taskName": "Our Own Land",
+      "wikiTitle": "Our Own Land",
+      "revisionId": 354226,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Punisher - Part 5]",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "6193850f60b34236ee0483de",
+      "taskName": "Long Road",
+      "wikiTitle": "Long Road",
+      "revisionId": 354150,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Missing Cargo]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "61958c366726521dd96828ec",
+      "taskName": "Gifts from Tarkov",
+      "wikiTitle": "Gifts from Tarkov",
+      "revisionId": 354030,
+      "fields": [
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Network Provider - Part 1] wiki=[Your Car Needs a Service; Insomnia; Setting Priorities]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "625d6ff5ddc94657c21a1625",
+      "taskName": "Network Provider - Part 1",
+      "wikiTitle": "Network Provider - Part 1",
+      "revisionId": 355035,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[A Big Loss; A Fuel Matter; Broadcast - Part 2; Chemical - Part 4; Courtesy Visit; Gifts from Tarkov; Gunsmith - AK-105; House Arrest; Lost Contact; Seaside Vacation; The Cult; The Huntsman Path - Forest Cleaning; The Punisher - Part 4] wiki=[Network Provider - Part 1]"
+      ]
+    },
+    {
+      "taskId": "625d70031ed3bb5bcc5bd9e5",
+      "taskName": "Key to the Tower",
+      "wikiTitle": "Key to the Tower",
+      "revisionId": 354130,
+      "fields": [
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "matched 3/7 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "625d7005a4eb80027c4f2e09",
+      "taskName": "Knock-Knock",
+      "wikiTitle": "Knock-Knock",
+      "revisionId": 354139,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Getting Acquainted; Information Source] wiki=[Getting Acquainted]"
+      ]
+    },
+    {
+      "taskId": "625d700cc48e6c62a440fab5",
+      "taskName": "Getting Acquainted",
+      "wikiTitle": "Getting Acquainted",
+      "revisionId": 354027,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Make Amends - Buyout] wiki=[Information Source; Top Secret; Goals and Means]"
+      ]
+    },
+    {
+      "taskId": "626148251ed3bb5bcc5bd9ed",
+      "taskName": "Make Amends - Buyout",
+      "wikiTitle": "Make Amends - Buyout",
+      "revisionId": 354156,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Getting Acquainted] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "626bd75b05f287031503c7f6",
+      "taskName": "Drug Trafficking",
+      "wikiTitle": "Drug Trafficking",
+      "revisionId": 353949,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Lost Contact]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "626bd75c71bd851e971b82a5",
+      "taskName": "Reconnaissance",
+      "wikiTitle": "Reconnaissance",
+      "revisionId": 354290,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "626bd75d5bef5d7d590bd415",
+      "taskName": "Top Secret",
+      "wikiTitle": "Top Secret",
+      "revisionId": 354525,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Missing Cargo; Getting Acquainted]"
+      ]
+    },
+    {
+      "taskId": "6391359b9444fb141f4e6ee6",
+      "taskName": "You've Got Mail",
+      "wikiTitle": "You've Got Mail",
+      "revisionId": 354568,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Postman Pat - Part 1]",
+        "canonical=[Glory to CPSU] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "639135a7e705511c8a4a1b78",
+      "taskName": "Ballet Lover",
+      "wikiTitle": "Ballet Lover",
+      "revisionId": 353803,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Audit]",
+        "canonical=[] wiki=[Audiophile; Dandies]"
+      ]
+    },
+    {
+      "taskId": "639135c3744e452011470807",
+      "taskName": "House Arrest",
+      "wikiTitle": "House Arrest",
+      "revisionId": 354087,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Network Provider - Part 1] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "639136f086e646067c176a8b",
+      "taskName": "Kings of the Rooftops",
+      "wikiTitle": "Kings of the Rooftops",
+      "revisionId": 354135,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Punisher - Part 4]",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "6391d90f4ed9512be67647df",
+      "taskName": "Make Amends",
+      "wikiTitle": "Make Amends",
+      "revisionId": 354155,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Make Amends - Equipment] wiki=[Make Amends - Equipment; Make Amends - Sweep Up; Make Amends - Quarantine]",
+        "canonical=[Make Amends - Security] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "63966faeea19ac7ed845db2c",
+      "taskName": "Information Source",
+      "wikiTitle": "Information Source",
+      "revisionId": 354110,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Knock-Knock] wiki=[Getting Acquainted]"
+      ]
+    },
+    {
+      "taskId": "639872f9decada40426d3447",
+      "taskName": "Gunsmith - OP-SKS",
+      "wikiTitle": "Gunsmith - OP-SKS",
+      "revisionId": 353696,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "639872fa9b4fb827b200d8e5",
+      "taskName": "Gunsmith - P226R",
+      "wikiTitle": "Gunsmith - P226R",
+      "revisionId": 353009,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "639872fc93ae507d5858c3a6",
+      "taskName": "Gunsmith - Vector 9x19",
+      "wikiTitle": "Gunsmith - Vector 9x19",
+      "revisionId": 352825,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "63a5cf262964a7488f5243ce",
+      "taskName": "Power of Persuasion",
+      "wikiTitle": "Power of Persuasion",
+      "revisionId": 354258,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "63a88045abf76d719f42d715",
+      "taskName": "The Delicious Sausage",
+      "wikiTitle": "The Delicious Sausage",
+      "revisionId": 354426,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Survivalist Path - Thrifty]",
+        "canonical=[] wiki=[Cease Fire!; Reserve (quest); Thirsty - Hounds]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "63a9ae24009ffc6a551631a5",
+      "taskName": "Best Job in the World",
+      "wikiTitle": "Best Job in the World",
+      "revisionId": 353811,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Punisher - Part 6]"
+      ]
+    },
+    {
+      "taskId": "64e7b971f9d6fa49d6769b44",
+      "taskName": "The Huntsman Path - Big Game",
+      "wikiTitle": "The Huntsman Path - Big Game",
+      "revisionId": 354437,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Forest Cleaning; Urban Medicine]"
+      ]
+    },
+    {
+      "taskId": "657315e1dccd301f1301416a",
+      "taskName": "Luxurious Life",
+      "wikiTitle": "Luxurious Life",
+      "revisionId": 354153,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Debut]",
+        "canonical=[] wiki=[Background Check]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "658027799634223183395339",
+      "taskName": "No Swiping",
+      "wikiTitle": "No Swiping",
+      "revisionId": 354209,
+      "fields": [
+        "previous",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Chumming]",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "66631489acf8442f8b05319f",
+      "taskName": "Friend Among Strangers",
+      "wikiTitle": "Friend Among Strangers",
+      "revisionId": 354006,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Immunity] wiki=[Immunity (quest)]"
+      ]
+    },
+    {
+      "taskId": "6663148ed7f171c4c20226c1",
+      "taskName": "Small Business - Part 1",
+      "wikiTitle": "Small Business - Part 1",
+      "revisionId": 354366,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Immunity] wiki=[Immunity (quest)]"
+      ]
+    },
+    {
+      "taskId": "669fa38fad7f1eac2607ed46",
+      "taskName": "One Less Loose End",
+      "wikiTitle": "One Less Loose End",
+      "revisionId": 354674,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Overpopulation]",
+        "canonical=[A Healthy Alternative] wiki=[Dragnet]"
+      ]
+    },
+    {
+      "taskId": "669fa3910c828825de06d69f",
+      "taskName": "A Healthy Alternative",
+      "wikiTitle": "A Healthy Alternative",
+      "revisionId": 353745,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[One Less Loose End] wiki=[Overpopulation]",
+        "canonical=[] wiki=[Dragnet]"
+      ]
+    },
+    {
+      "taskId": "669fa3979b0ce3feae01a130",
+      "taskName": "Claustrophobia",
+      "wikiTitle": "Claustrophobia",
+      "revisionId": 353875,
+      "fields": [
+        "previous",
+        "kappaRequired",
+        "objectives"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[The Huntsman Path - Forest Cleaning]",
+        "canonical=false wiki=true",
+        "matched 0/1 canonical objectives"
+      ]
+    },
+    {
+      "taskId": "669fa399033a3ce9870338a8",
+      "taskName": "Possessor",
+      "wikiTitle": "Possessor",
+      "revisionId": 354254,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Postman Pat - Part 1]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "669fa39c64ea11e84c0642a6",
+      "taskName": "The Walls Have Eyes",
+      "wikiTitle": "The Walls Have Eyes",
+      "revisionId": 354506,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Exit Here]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "669fa3a40c828825de06d6a1",
+      "taskName": "Easy-Breezy",
+      "wikiTitle": "Easy-Breezy",
+      "revisionId": 353956,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Getting Some Air]",
+        "canonical=[] wiki=[Unique Experience]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "66aa58245ab22944110db6e9",
+      "taskName": "New Paths",
+      "wikiTitle": "New Paths",
+      "revisionId": 354191,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Revision - Streets of Tarkov]"
+      ]
+    },
+    {
+      "taskId": "66ab970848ddbe9d4a0c49a8",
+      "taskName": "Special Comms",
+      "wikiTitle": "Special Comms",
+      "revisionId": 354373,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Documents]"
+      ]
+    },
+    {
+      "taskId": "66ab9da7eb102b9bcd08591c",
+      "taskName": "Forester's Duty",
+      "wikiTitle": "Forester's Duty",
+      "revisionId": 354000,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Nostalgia]"
+      ]
+    },
+    {
+      "taskId": "66b38c7bf85b8bf7250f9cb6",
+      "taskName": "Rough Tarkov",
+      "wikiTitle": "Rough Tarkov",
+      "revisionId": 354310,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Acquaintance]",
+        "canonical=[] wiki=[Every Hunter Knows This]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "673f348dd3346c21670217e7",
+      "taskName": "Shipping Delay - Part 1",
+      "wikiTitle": "Shipping Delay - Part 1",
+      "revisionId": 354351,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Hot Wheels] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "673f4e956f1b89c7bc0f56ef",
+      "taskName": "Hot Wheels",
+      "wikiTitle": "Hot Wheels",
+      "revisionId": 354084,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Swift Retribution] wiki=[Swift Retribution; Hot Wheels - Let's Try Again]"
+      ]
+    },
+    {
+      "taskId": "673f6027352b4da8e00322d2",
+      "taskName": "Inevitable Response",
+      "wikiTitle": "Inevitable Response",
+      "revisionId": 354109,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Order From Outside; Another Shipping Delay] wiki=[Building Foundations; The Higher They Fly; Order From Outside]"
+      ]
+    },
+    {
+      "taskId": "673f629c5b555b53460cf827",
+      "taskName": "Building Foundations",
+      "wikiTitle": "Building Foundations",
+      "revisionId": 353834,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Swift Retribution] wiki=[Swift Retribution; Inevitable Response]",
+        "canonical=[Natural Exchange; The Higher They Fly] wiki=[Natural Exchange]"
+      ]
+    },
+    {
+      "taskId": "6740a02a69a58fceba0ff399",
+      "taskName": "Natural Exchange",
+      "wikiTitle": "Natural Exchange",
+      "revisionId": 354181,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Forge a Friendship; Another Shipping Delay] wiki=[Forge a Friendship; Hot Wheels; Another Shipping Delay]"
+      ]
+    },
+    {
+      "taskId": "6740a15566e6a521aa051b15",
+      "taskName": "Forge a Friendship",
+      "wikiTitle": "Forge a Friendship",
+      "revisionId": 354001,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Swift Retribution; Natural Exchange] wiki=[Hot Wheels; Natural Exchange]"
+      ]
+    },
+    {
+      "taskId": "6740b60c60a98cad1b0e0aa0",
+      "taskName": "Another Shipping Delay",
+      "wikiTitle": "Another Shipping Delay",
+      "revisionId": 353781,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Natural Exchange; Inevitable Response] wiki=[Hot Wheels; Natural Exchange]"
+      ]
+    },
+    {
+      "taskId": "6744a728352b4da8e003eda9",
+      "taskName": "Battery Change",
+      "wikiTitle": "Battery Change",
+      "revisionId": 353805,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Stick in the Wheel] wiki=[Stick in the Wheel; Stabilize Business]",
+        "canonical=[Protect the Sky; The Price of Independence] wiki=[Protect the Sky]"
+      ]
+    },
+    {
+      "taskId": "6744a9dfef61d56e020b5c4a",
+      "taskName": "Battery Change",
+      "wikiTitle": "Battery Change",
+      "revisionId": 353805,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Stabilize Business] wiki=[Stick in the Wheel; Stabilize Business]",
+        "canonical=[The Price of Independence] wiki=[Protect the Sky]"
+      ]
+    },
+    {
+      "taskId": "6744af0969a58fceba101fed",
+      "taskName": "The Price of Independence",
+      "wikiTitle": "The Price of Independence",
+      "revisionId": 352236,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Battery Change; Discombobulate] wiki=[Discombobulate]"
+      ]
+    },
+    {
+      "taskId": "6745cbee909d2013670a4a55",
+      "taskName": "The Price of Independence",
+      "wikiTitle": "The Price of Independence",
+      "revisionId": 352236,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Battery Change; Discombobulate] wiki=[Discombobulate]"
+      ]
+    },
+    {
+      "taskId": "6745fae369a58fceba10343d",
+      "taskName": "The Higher They Fly",
+      "wikiTitle": "The Higher They Fly",
+      "revisionId": 354434,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Building Foundations] wiki=[Swift Retribution; Inevitable Response]"
+      ]
+    },
+    {
+      "taskId": "6745fcded0fbbc74ca0f721d",
+      "taskName": "Swift Retribution",
+      "wikiTitle": "Swift Retribution",
+      "revisionId": 354407,
+      "fields": [
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Building Foundations; Forge a Friendship; Simple Side Job] wiki=[Building Foundations; The Higher They Fly; Simple Side Job]"
+      ]
+    },
+    {
+      "taskId": "6752f6d83038f7df520c83e8",
+      "taskName": "A Helping Hand",
+      "wikiTitle": "A Helping Hand",
+      "revisionId": 353746,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Saving the Mole]",
+        "canonical=[Shipping Delay - Part 2; Shipping Delay - Part 1] wiki=[Shipping Delay - Part 1; Shipping Delay - Part 2; Hot Wheels]"
+      ]
+    },
+    {
+      "taskId": "675c03d1f7da9792a405549a",
+      "taskName": "Abandoned Cargo",
+      "wikiTitle": "Abandoned Cargo",
+      "revisionId": 353753,
+      "fields": [
+        "previous",
+        "leadsTo",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Seaside Vacation]",
+        "canonical=[] wiki=[Shipment Tracking]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "675c047fa46173572a0bd878",
+      "taskName": "Shipment Tracking",
+      "wikiTitle": "Shipment Tracking",
+      "revisionId": 354350,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Abandoned Cargo]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "675c1570526ff496850895d9",
+      "taskName": "Passion for Ergonomics",
+      "wikiTitle": "Passion for Ergonomics",
+      "revisionId": 354236,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "675c15fbf7da9792a4059871",
+      "taskName": "Provide Viewership",
+      "wikiTitle": "Provide Viewership",
+      "revisionId": 354280,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Easy Money - Part 2]"
+      ]
+    },
+    {
+      "taskId": "675c1cf4a757ddd00404f0a3",
+      "taskName": "Work Smarter",
+      "wikiTitle": "Work Smarter",
+      "revisionId": 354565,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Acquaintance]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "675c1d6d59b0575973008fc7",
+      "taskName": "Seizing the Initiative",
+      "wikiTitle": "Seizing the Initiative",
+      "revisionId": 354332,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Humanitarian Supplies]"
+      ]
+    },
+    {
+      "taskId": "675c3507a06634b5110e3c18",
+      "taskName": "Belka and Strelka",
+      "wikiTitle": "Belka and Strelka",
+      "revisionId": 353808,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "675c3582f6ddc329a90f9c6d",
+      "taskName": "Private Club",
+      "wikiTitle": "Private Club",
+      "revisionId": 354262,
+      "fields": [
+        "previous",
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Chumming]",
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "6764174c86addd02bc033d68",
+      "taskName": "Connections Up North",
+      "wikiTitle": "Connections Up North",
+      "revisionId": 353895,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Silent Caliber; Hunting Trip]"
+      ]
+    },
+    {
+      "taskId": "67a09636b8725511260bc421",
+      "taskName": "Shady Contractor",
+      "wikiTitle": "Shady Contractor",
+      "revisionId": 354345,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[Saving the Mole]"
+      ]
+    },
+    {
+      "taskId": "67af4c1d8c9482eca103e477",
+      "taskName": "Consolation Prize",
+      "wikiTitle": "Consolation Prize",
+      "revisionId": 354924,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[] wiki=[A Life Lesson; Get a Foothold]"
+      ]
+    },
+    {
+      "taskId": "6a5ccda873f06065630d61b0",
+      "taskName": "Secret Message",
+      "wikiTitle": "Secret Message",
+      "revisionId": null,
+      "fields": [
+        "page"
+      ],
+      "severity": "blocker",
+      "details": [
+        "Wiki page was not returned"
+      ]
+    },
+    {
+      "taskId": "6a5c1578f2689567c30eb0f3",
+      "taskName": "Hiking",
+      "wikiTitle": "Hiking",
+      "revisionId": 355298,
+      "fields": [
+        "kappaRequired"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=false wiki=true"
+      ]
+    },
+    {
+      "taskId": "626148334149f1149b5b12ca",
+      "taskName": "Make Amends - Security",
+      "wikiTitle": "Make Amends - Security",
+      "revisionId": 354159,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Make Amends] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "6391d912f8e5dd32bf4e3ab2",
+      "taskName": "Make Amends",
+      "wikiTitle": "Make Amends",
+      "revisionId": 354155,
+      "fields": [
+        "previous",
+        "leadsTo"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Make Amends - Sweep Up] wiki=[Make Amends - Equipment; Make Amends - Sweep Up; Make Amends - Quarantine]",
+        "canonical=[Make Amends - Software] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "6261483ac48e6c62a440fab7",
+      "taskName": "Make Amends - Software",
+      "wikiTitle": "Make Amends - Software",
+      "revisionId": 354160,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Make Amends] wiki=[]"
+      ]
+    },
+    {
+      "taskId": "6391d9144b15ca31f76bc323",
+      "taskName": "Make Amends",
+      "wikiTitle": "Make Amends",
+      "revisionId": 354155,
+      "fields": [
+        "previous"
+      ],
+      "severity": "blocker",
+      "details": [
+        "canonical=[Make Amends - Quarantine] wiki=[Make Amends - Equipment; Make Amends - Sweep Up; Make Amends - Quarantine]"
+      ]
+    }
+  ],
+  "ready": false
+}

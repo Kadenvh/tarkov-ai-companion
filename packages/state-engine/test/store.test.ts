@@ -60,6 +60,17 @@ describe("ProfileStore basics (M2.1)", () => {
     expect(events.n).toBe(2);
   });
 
+  it("reports task starts observed in logs only while they remain active", () => {
+    const store = mem();
+    const active = "111111111111111111111111";
+    const finished = "222222222222222222222222";
+    store.applyQuestEvent({ taskId: active, status: "started", ts: "2026-07-11T01:00:00" });
+    store.applyQuestEvent({ taskId: finished, status: "started", ts: "2026-07-11T01:01:00" });
+    store.applyQuestEvent({ taskId: finished, status: "completed", ts: "2026-07-11T02:00:00" });
+
+    expect(store.getStartedTaskIds()).toEqual([active]);
+  });
+
   it("goals/weights/progressEpoch round-trip through meta", () => {
     const store = mem();
     store.setGoals([{ type: "kappa" }]);
@@ -129,18 +140,18 @@ describe("raid journal (M2.8)", () => {
 });
 
 describe("TarkovTracker import (M2.1 acceptance: lossless round-trip)", () => {
-  it("refuses to import onto a capture-only plane, writing nothing", () => {
-    // Data-layer backstop for the 2026-08-06 incident: TarkovTracker projects
-    // regular/PvE progression only, so importing it onto the KORD seasonal
-    // plane would merge another character's progress into that profile.
+  it("imports Seasonal progress but continues to refuse unknown planes", () => {
     const seasonal = mem("guard-pvp-season");
-    expect(() => seasonal.importTarkovTracker(progressFixture())).toThrow(UnsupportedPlaneImportError);
-    expect(seasonal.toPlayerState().completedTasks).toHaveLength(0);
-    expect(seasonal.level).toBe(1);
-    expect(seasonal.getMeta("lastProgressReconciliation")).toBeNull();
+    expect(() => seasonal.importTarkovTracker(progressFixture())).not.toThrow();
+    expect(seasonal.toPlayerState().completedTasks.length).toBeGreaterThan(0);
+
+    const unknown = mem("guard-unknown");
+    unknown.setMeta("gameMode", "unknown", "test");
+    expect(() => unknown.importTarkovTracker(progressFixture())).toThrow(UnsupportedPlaneImportError);
+    expect(unknown.toPlayerState().completedTasks).toHaveLength(0);
   });
 
-  it("imports a real-shaped GET /progress payload", () => {
+    it("imports a real-shaped GET /progress payload", () => {
     const store = mem();
     store.importTarkovTracker(progressFixture());
 
@@ -152,7 +163,13 @@ describe("TarkovTracker import (M2.1 acceptance: lossless round-trip)", () => {
     expect(store.getHideout().find((h) => h.stationId === "5d484fcd654e7668ec2ec322")?.level).toBe(2);
     expect(store.getHideout().find((h) => h.stationId === "5d388e97081959000a123acf")?.level).toBe(1);
     expect(store.getHideout().some((h) => h.stationId === "5d494a0e5b56502f18c98a02")).toBe(false);
-    expect(store.getObjectives().find((o) => o.objectiveId === "5967530a86f77462ba22226b-1")?.count).toBe(3);
+      expect(store.getObjectives().find((o) => o.objectiveId === "5967530a86f77462ba22226b-1")?.count).toBe(3);
+      expect(JSON.parse(store.getMeta("trackerInvalidTasks") ?? "[]")).toEqual(
+        ((progressFixture() as { data: { tasksProgress: Array<{ id: string; invalid?: boolean }> } }).data.tasksProgress)
+          .filter((task) => task.invalid)
+          .map((task) => task.id)
+          .sort(),
+      );
   });
 
   it("round-trips losslessly through exportTarkovTracker", () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { openProfile, type TarkovTrackerProgress } from "@tac/state-engine";
-import { createReconciliation, findProgressDifferences } from "../src/progression-source.js";
+import { createReconciliation, findProgressDifferences, findRegressions } from "../src/progression-source.js";
 
 const stores: ReturnType<typeof openProfile>[] = [];
 
@@ -44,6 +44,15 @@ describe("progress reconciliation", () => {
     const store = openProfile("test-regular", { memory: true });
     stores.push(store);
     expect(findProgressDifferences(store, progress())).toEqual([]);
+  });
+
+  it("treats completed upstream state as progress when local logs marked the task failed", () => {
+    expect(findRegressions([{
+      kind: "task",
+      id: "task-a",
+      local: { complete: false, failed: true },
+      upstream: { complete: true, failed: false },
+    }])).toEqual([]);
   });
 
   it("records the authority and write-owner contract", () => {

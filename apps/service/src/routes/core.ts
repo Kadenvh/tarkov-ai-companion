@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { endingReachability } from "@tac/planner";
+import { endingReachability, evaluateStoryState } from "@tac/planner";
 import { addCalibration, estimateXp, estimateLevelBand, worldXpSource } from "@tac/state-engine";
 import type { StoryDataset } from "@tac/data-core";
-import type { ProfileStore } from "@tac/state-engine";
 import { saveConfig } from "../config.js";
-import { UnknownProfileError, type ServiceRuntime } from "../runtime.js";
+import { tokenPlaneMismatch, UnknownProfileError, type ServiceRuntime } from "../runtime.js";
+import { StoryProgressBody, storyProgressOf, type StoryProgress } from "../story-progress.js";
 
 /** CONTRACTS §5.1 — core routes, plus the documented story-progress extension. */
 
@@ -29,31 +29,6 @@ const ManualBody = z.object({
 
 const ImportBody = z.object({ token: z.string().min(1) });
 
-const StoryProgressBody = z.object({
-  /** stage id -> done */
-  stages: z.record(z.string(), z.boolean()).optional(),
-  /** decision id -> chosen option id */
-  decisions: z.record(z.string(), z.string()).optional(),
-});
-
-export interface StoryProgress {
-  stages: Record<string, boolean>;
-  decisions: Record<string, string>;
-}
-
-export function storyProgressOf(store: ProfileStore): StoryProgress {
-  const raw = store.getMeta("storyProgress");
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as Partial<StoryProgress>;
-      return { stages: parsed.stages ?? {}, decisions: parsed.decisions ?? {} };
-    } catch {
-      // fall through
-    }
-  }
-  return { stages: {}, decisions: {} };
-}
-
 /**
  * Bridge the story dataset's decision shape (zod-optional fields are
  * `T | undefined` under exactOptionalPropertyTypes) to the planner's
@@ -73,22 +48,7 @@ export function decisionsForReachability(dataset: StoryDataset) {
 }
 
 export function chapterStatuses(dataset: StoryDataset, progress: StoryProgress) {
-  return dataset.chapters.map((chapter) => {
-    const required = chapter.stages.filter((s) => !s.optional);
-    const done = required.filter((s) => progress.stages[s.id]).length;
-    const anyDone = chapter.stages.some((s) => progress.stages[s.id]);
-    const status: "complete" | "in-progress" | "not-started" =
-      required.length > 0 && done === required.length ? "complete" : anyDone ? "in-progress" : "not-started";
-    return {
-      chapterId: chapter.id,
-      name: chapter.name,
-      order: chapter.order,
-      status,
-      stagesComplete: done,
-      stagesTotal: required.length,
-      optionalStagesTotal: chapter.stages.length - required.length,
-    };
-  });
+  return evaluateStoryState(dataset, progress).chapters;
 }
 
 export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): void {
@@ -100,7 +60,7 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
       version: rt.version,
       snapshotVersion,
       profileKey: rt.store.profileKey,
-      // the active profile's session plane; `pvp-season` is capture-only (SPEC #11)
+      // the active profile's isolated session/world plane
       gameMode: rt.plane,
       planning: rt.planningParked ? "parked" : "active",
       // M8.2 patch sentinel: mismatch between the installed game and the data snapshot
@@ -188,17 +148,21 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
     const body = ImportBody.safeParse(req.body);
     if (!body.success) return reply.status(400).send({ error: body.error.issues[0]?.message ?? "invalid body" });
 
-    rt.config.tarkovTrackerToken = body.data.token;
+    const mismatch = tokenPlaneMismatch(body.data.token, rt.plane);
+    if (mismatch) {
+      return reply.status(409).send({ error: "token does not match the active profile", reason: mismatch });
+    }
+    rt.setTrackerToken(body.data.token);
     saveConfig(rt.config, rt.dataDir);
     rt.rebuildSources(); // the read feed must authenticate with the NEW token
     rt.restartTrackerSync(); // scheduled read feed from now on (SPEC-8)
 
     const result = await rt.syncTarkovTracker();
     if (!result.ok) {
-      if (result.reason === "planning-parked" || result.reason === "token-plane-mismatch") {
+      if (result.reason === "token-plane-mismatch") {
         return reply.status(409).send({
           error: "progression import unavailable for this profile",
-          reason: result.error ?? "capture-only profile — TarkovTracker projects regular/PvE progression only",
+          reason: result.error,
         });
       }
       if (result.reason === "unauthorized") {
@@ -225,7 +189,7 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
   // Explicitly apply a quarantined backward-moving read (see findRegressions).
   // Separate route so a regression can never be applied by an ordinary sync.
   app.post("/api/state/progression/regression/apply", async (_req, reply) => {
-    if (!rt.config.tarkovTrackerToken) {
+    if (!rt.trackerToken()) {
       return reply.status(409).send({ error: "TarkovTracker not connected — add a token in Settings" });
     }
     const result = await rt.syncTarkovTracker({ acceptRegressions: true });
@@ -240,7 +204,7 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
   }));
 
   app.post("/api/state/sync/tarkovtracker", async (_req, reply) => {
-    if (!rt.config.tarkovTrackerToken) {
+    if (!rt.trackerToken()) {
       return reply.status(409).send({ error: "TarkovTracker not connected — add a token in Settings" });
     }
     const result = await rt.syncTarkovTracker();
@@ -254,12 +218,10 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
       });
     }
     if (!result.ok) {
-      if (result.reason === "planning-parked" || result.reason === "token-plane-mismatch") {
-        // Not a failure: TarkovTracker has no progression for this plane, so
-        // importing would merge another character's progress into it.
+      if (result.reason === "token-plane-mismatch") {
         return reply.status(409).send({
           error: "progression sync unavailable for this profile",
-          reason: result.error ?? "capture-only profile — TarkovTracker projects regular/PvE progression only",
+          reason: result.error,
         });
       }
       if (result.reason === "unauthorized") {
@@ -295,10 +257,11 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
     const dataset = rt.story();
     if (!dataset) return reply.status(404).send({ error: "story dataset not found (data/story/story.json)" });
     const progress = storyProgressOf(rt.store);
+    const evaluation = evaluateStoryState(dataset, progress, rt.world().storyEvidence);
     return {
       dataset,
       player: {
-        chapters: chapterStatuses(dataset, progress),
+        ...evaluation,
         decisions: progress.decisions,
         stages: progress.stages,
         endings: endingReachability(
@@ -314,14 +277,28 @@ export function registerCoreRoutes(app: FastifyInstance, rt: ServiceRuntime): vo
   app.post("/api/story/progress", async (req, reply) => {
     const body = StoryProgressBody.safeParse(req.body);
     if (!body.success) return reply.status(400).send({ error: body.error.issues[0]?.message ?? "invalid body" });
-    const current = storyProgressOf(rt.store);
+    const current = body.data.reset ? { stages: {}, decisions: {} } : storyProgressOf(rt.store);
     const next: StoryProgress = {
       stages: { ...current.stages, ...(body.data.stages ?? {}) },
       decisions: { ...current.decisions, ...(body.data.decisions ?? {}) },
     };
-    rt.store.setMeta("storyProgress", JSON.stringify(next), "story");
-    return { ok: true, ...next };
+    const dataset = rt.story();
+    if (!dataset) return reply.status(404).send({ error: "story dataset not found" });
+    const evaluation = evaluateStoryState(dataset, next, rt.world().storyEvidence);
+    if (evaluation.invalidStageIds.length > 0 || evaluation.invalidDecisions.length > 0) {
+      return reply.status(400).send({
+        error: "story progress contains unknown canonical ids",
+        invalidStageIds: evaluation.invalidStageIds,
+        invalidDecisions: evaluation.invalidDecisions,
+      });
+    }
+    rt.store.setStoryProgress(next, body.data.reset ? "manual-reset" : "manual-update");
+    return { ok: true, ...next, evaluation };
   });
+
+  app.get("/api/story/history", async () => ({
+    history: rt.store.listStoryProgressHistory<StoryProgress>(50),
+  }));
 
   app.get("/api/graph/summary", async () => {
     const graph = rt.world().graph;

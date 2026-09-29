@@ -38,6 +38,7 @@ export class TarkovDevSubmitter implements Submitter {
   }
 
   queueTime(input: { mapDevId: string; queueSec: number; type: string; gameMode: GameMode }): void {
+    if (input.gameMode === "pvp-season") return;
     void this.post("/queue", {
       map: input.mapDevId,
       time: input.queueSec,
@@ -47,6 +48,7 @@ export class TarkovDevSubmitter implements Submitter {
   }
 
   goons(input: { mapDevId: string; accountId: string | null; gameMode: GameMode }): void {
+    if (input.gameMode === "pvp-season") return;
     const n = input.accountId !== null ? Number(input.accountId) : NaN;
     void this.post("/goons", {
       map: input.mapDevId,

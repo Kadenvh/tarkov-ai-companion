@@ -57,7 +57,7 @@ export const EMPTY_APPLY_COUNTS: TarkovTrackerApplyCounts = {
 export function findRegressions(differences: ProgressDifference[]): ProgressDifference[] {
   return differences.filter((d) => {
     if (d.local.complete && !d.upstream.complete) return true;
-    if (d.local.failed === true && d.upstream.failed !== true) return true;
+    if (d.local.failed === true && d.upstream.failed !== true && !d.upstream.complete) return true;
     const localCount = d.local.count ?? 0;
     const upstreamCount = d.upstream.count ?? 0;
     return upstreamCount < localCount;

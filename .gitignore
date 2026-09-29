@@ -24,6 +24,9 @@ apps/streamdeck/*.sdPlugin/bin/
 apps/streamdeck/*.sdPlugin/imgs/*.png
 apps/streamdeck/*.streamDeckPlugin
 *.tgz
+apps/hero-collector/bin/
+apps/hero-collector/obj/
+apps/hero-collector/dist/
 
 # Stray local profile dirs (canonical is /data/local, already ignored)
 **/data/local/

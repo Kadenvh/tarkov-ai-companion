@@ -132,10 +132,9 @@ export const PROFILES: RecommendationProfile[] = [
  * publish nothing parseable. So these values are community **meta norms**, not
  * any one player's numbers.
  *
- * Deliberately encodes NO mouse-sensitivity key. ADS sensitivity is owned by
- * the 1:1 helper in audit.ts, where an ADS ≈ hipfire × √2 is the intentional
- * "true aim" tune — not an outlier. Keeping ADS out of the meta diff is how the
- * audit and the 1:1 helper are reconciled so they can never contradict.
+ * Deliberately encodes no mouse-sensitivity key. The correct ADS value depends
+ * on the requested match method, FOV, optic state, equipment, and current game
+ * behavior, so a community coefficient does not belong in the meta profile.
  *
  * NOTE: `Sound.MusicVolume` is the music-volume key (confirmed against a real
  * Sound.ini — it reads `"MusicVolume": 4`). Apply is game-closed, backup-first,

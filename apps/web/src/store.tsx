@@ -1,8 +1,7 @@
 /**
  * Lightweight app store — React context over useState (no redux). Owns the
- * API client, WS subscription, cached responses, toasts, and the client-local
- * story progress (persisted per profile in localStorage until the service
- * exposes story progress writes — see SPEC-7).
+ * API client, WS subscription, cached responses, toasts, and profile-scoped
+ * story progress with a guarded local fallback.
  */
 
 import {
@@ -138,10 +137,11 @@ export interface AppStore {
   refreshGoals(): Promise<void>;
   refreshAll(): Promise<void>;
 
-  // story progress (client-local, merged with server playerStatus)
+  // story progress (profile database, with optimistic local fallback)
   storyProgress: StageProgress;
   storyDecisions: DecisionsMade;
   setStageDone(stageId: string, done: boolean): void;
+  setChapterDone(stageIds: string[], done: boolean): void;
   setDecision(decisionId: string, optionId: string): void;
   resetStory(): void;
 
@@ -390,7 +390,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     },
   });
 
-  // ---------- client-local story progress ----------
+  // ---------- story progress ----------
 
   const storageKey = (name: string): string => `tac-story-${name}:${profileKey || "default"}`;
   const [storyProgressLocal, setStoryProgressLocal] = useState<StageProgress>({});
@@ -410,9 +410,25 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
         saveLocal(storageKey("progress"), next);
         return next;
       });
+      void api
+        .post("/api/story/progress", { stages: { [stageId]: done } })
+        .then(refreshStory)
+        .catch(() => undefined);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [profileKey],
+    [api, profileKey, refreshStory],
+  );
+
+  const setChapterDone = useCallback(
+    (stageIds: string[], done: boolean) => {
+      const stages = Object.fromEntries(stageIds.map((stageId) => [stageId, done]));
+      setStoryProgressLocal((prev) => {
+        const next = { ...prev, ...stages };
+        saveLocal(storageKey("progress"), next);
+        return next;
+      });
+      void api.post("/api/story/progress", { stages }).then(refreshStory).catch(() => undefined);
+    },
+    [api, profileKey, refreshStory],
   );
 
   const setDecision = useCallback(
@@ -422,9 +438,12 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
         saveLocal(storageKey("decisions"), next);
         return next;
       });
+      void api
+        .post("/api/story/progress", { decisions: { [decisionId]: optionId } })
+        .then(refreshStory)
+        .catch(() => undefined);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [profileKey],
+    [api, profileKey, refreshStory],
   );
 
   const resetStory = useCallback(() => {
@@ -432,16 +451,16 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     setStoryDecisionsLocal({});
     saveLocal(storageKey("progress"), {});
     saveLocal(storageKey("decisions"), {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileKey]);
+    void api.post("/api/story/progress", { reset: true }).then(refreshStory).catch(() => undefined);
+  }, [api, profileKey, refreshStory]);
 
-  // server playerStatus (when provided) merges over local
+  // Local values are the immediate UI projection while the profile write is in flight.
   const storyProgress = useMemo(
-    () => ({ ...storyProgressLocal, ...(story?.playerStatus?.stages ?? {}) }),
+    () => ({ ...(story?.playerStatus?.stages ?? {}), ...storyProgressLocal }),
     [storyProgressLocal, story],
   );
   const storyDecisions = useMemo(
-    () => ({ ...storyDecisionsLocal, ...(story?.playerStatus?.decisions ?? {}) }),
+    () => ({ ...(story?.playerStatus?.decisions ?? {}), ...storyDecisionsLocal }),
     [storyDecisionsLocal, story],
   );
 
@@ -484,6 +503,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactNode {
     storyProgress,
     storyDecisions,
     setStageDone,
+    setChapterDone,
     setDecision,
     resetStory,
     onboardingOpen,

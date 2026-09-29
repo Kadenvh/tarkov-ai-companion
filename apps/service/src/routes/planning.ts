@@ -6,7 +6,6 @@ import {
   EMPTY_PREPARATION_STATE,
   endingReachability,
   planXpGateStalls,
-  resolveGoalTasks,
   taskExclusivityWarnings,
   LevelCurve,
   PlayerState,
@@ -24,8 +23,10 @@ import {
   goalsOf,
   weightsOf,
 } from "../plan.js";
+import { compileGoals } from "../goal-receipt.js";
 import { missionEvidence } from "@tac/state-engine";
-import { decisionsForReachability, storyProgressOf } from "./core.js";
+import { decisionsForReachability } from "./core.js";
+import { storyProgressOf } from "../story-progress.js";
 import type { ServiceRuntime } from "../runtime.js";
 
 /** CONTRACTS §5.2 — planning routes. */
@@ -66,26 +67,42 @@ const intQuery = (raw: unknown, fallback: number, max: number): number => {
 };
 
 export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime): void {
-  /** capture-only planes (KORD seasonal) have no world data — planning is parked (SPEC #11) */
+  /** Unknown future planes have no trusted world data and remain parked. */
   const parkedReply = (reply: { status: (code: number) => { send: (body: unknown) => unknown } }): unknown =>
     reply.status(409).send({
       error: "planning parked",
-      reason: "capture-only seasonal profile — raid capture runs, planning resumes on a validated seasonal snapshot",
+      reason: "unknown profile plane — planning resumes after its world data is validated",
     });
 
-  app.get("/api/goals", async () => ({
-    goals: goalsOf(rt.store),
-    weights: weightsOf(rt.store),
-    isDefault: rt.store.getGoals() === null,
-  }));
+  app.get("/api/goals", async (_req, reply) => {
+    if (rt.planningParked) return parkedReply(reply);
+    const world = rt.world();
+    const goals = goalsOf(rt.store);
+    const { receipt } = compileGoals(world, rt.store, goals);
+    return {
+      goals,
+      weights: weightsOf(rt.store),
+      isDefault: rt.store.getGoals() === null,
+      catalog: {
+        endings: world.story.endings.map(({ id, name, subtitle }) => ({ id, name, subtitle })),
+        prestige: { currentLevel: rt.store.prestige, maxLevel: world.prestige.length },
+      },
+      receipt,
+    };
+  });
 
   app.post("/api/goals", async (req, reply) => {
+    if (rt.planningParked) return parkedReply(reply);
     const body = GoalsBody.safeParse(req.body);
     if (!body.success) return reply.status(400).send({ error: body.error.issues[0]?.message ?? "invalid body" });
+    const { receipt } = compileGoals(rt.world(), rt.store, body.data.goals);
+    if (!receipt.ready) {
+      return reply.status(409).send({ error: "goal knowledge is not ready", receipt });
+    }
     rt.store.setGoals(body.data.goals);
     if (body.data.weights) rt.store.setWeights(body.data.weights);
     // setGoals/setWeights emit state.changed -> debounced replan + plan.updated broadcast
-    return { ok: true, goals: goalsOf(rt.store), weights: weightsOf(rt.store) };
+    return { ok: true, goals: goalsOf(rt.store), weights: weightsOf(rt.store), receipt };
   });
 
   // Apply planner weights on their own (no goals required) — the confirm step
@@ -165,10 +182,7 @@ export function registerPlanningRoutes(app: FastifyInstance, rt: ServiceRuntime)
     const world = rt.world();
     const goals = goalsOf(rt.store);
     const state = rt.store.toPlayerState();
-    const goalSet = resolveGoalTasks(world.graph, goals, {
-      completed: new Set(state.completedTasks),
-      failed: new Set(state.failedTasks),
-    });
+    const goalSet = new Set(compileGoals(world, rt.store, goals).compilation.taskIds);
     const done = new Set([...state.completedTasks, ...state.failedTasks]);
     const pending = [...goalSet].filter((id) => !done.has(id));
 

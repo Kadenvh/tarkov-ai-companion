@@ -235,7 +235,7 @@ export function loyaltyLevelFor(trader: MarketTrader, playerLevel: number, rep =
  * read vs {@link loadMarket}, safe to call per plan rebuild (SPEC #12 loyalty
  * targets). Parse issues are tolerated the same way loadMarket tolerates them.
  */
-export function loadTraders(mode: GameMode = "regular", ref: SnapshotRef = latestSnapshot()): Record<string, MarketTrader> {
+export function loadTraders(mode: GameMode = "regular", ref: SnapshotRef = latestSnapshot(mode)): Record<string, MarketTrader> {
   const issues: string[] = [];
   const traderStrings = loadStrings(ref, mode, "traders");
   const traders: Record<string, MarketTrader> = {};
@@ -284,7 +284,7 @@ function parseRecord<S extends z.ZodTypeAny>(
 }
 
 /** Load the full market model (items+prices, barters, crafts, traders, hideout) for one game mode. */
-export function loadMarket(mode: GameMode = "regular", ref: SnapshotRef = latestSnapshot()): Market {
+export function loadMarket(mode: GameMode = "regular", ref: SnapshotRef = latestSnapshot(mode)): Market {
   const issues: string[] = [];
 
   const itemStrings = loadStrings(ref, mode, "items");

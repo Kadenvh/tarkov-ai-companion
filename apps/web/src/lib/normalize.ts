@@ -175,6 +175,8 @@ export function normalizePlanResponse(raw: unknown): PlanResponse | null {
   }
   const mission = rec(root["mission"]);
   if (mission) out.mission = mission as unknown as PlanResponse["mission"];
+  const goalReceipt = rec(root["goalReceipt"]);
+  if (goalReceipt) out.goalReceipt = goalReceipt as unknown as PlanResponse["goalReceipt"];
   return out;
 }
 
@@ -201,6 +203,9 @@ export function normalizeStoryResponse(raw: unknown): StoryResponse | null {
       ...(stages ? { stages: stages as Record<string, boolean> } : {}),
       ...(decisions ? { decisions: decisions as Record<string, string> } : {}),
     };
+  }
+  if (player) {
+    out.evaluation = player as unknown as StoryResponse["evaluation"];
   }
   return out;
 }
@@ -382,8 +387,8 @@ export function readAudit(raw: unknown): AuditResult {
   }
 
   const sRec = rec(a["sensitivity"]) ?? {};
-  const sensitivity: SensitivityReadout = { matchesOneToOne: sRec["matchesOneToOne"] === true };
-  for (const k of ["hipfire", "ads", "optic", "oneToOneTarget", "ratio"] as const) {
+  const sensitivity: SensitivityReadout = {};
+  for (const k of ["hipfire", "ads", "optic", "baseFov", "ratio"] as const) {
     const v = num(sRec[k]);
     if (v !== undefined) sensitivity[k] = v;
   }

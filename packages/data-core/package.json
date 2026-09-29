@@ -11,6 +11,10 @@
     "snapshot": "tsx src/cli/snapshot.ts",
     "snapshot:activate": "tsx src/cli/activate-snapshot.ts",
     "diff": "tsx src/cli/diff.ts",
+    "knowledge:audit": "tsx src/cli/knowledge-audit.ts",
+    "wiki:story-audit": "tsx src/cli/wiki-story-audit.ts",
+    "wiki:task-audit": "tsx src/cli/wiki-task-audit.ts",
+    "overlay:pin": "tsx src/cli/pin-overlay.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

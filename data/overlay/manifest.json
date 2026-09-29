@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "source": "https://github.com/tarkovtracker-org/tarkov-data-overlay",
+  "license": "MIT",
+  "commit": "b4f2ed9033653319aa671e010cd56e71d3da7e41",
+  "artifactUrl": "https://raw.githubusercontent.com/tarkovtracker-org/tarkov-data-overlay/b4f2ed9033653319aa671e010cd56e71d3da7e41/dist/overlay.json",
+  "overlayVersion": "1.80",
+  "generated": "2026-08-31T12:31:16.695Z",
+  "pinnedAt": "2026-09-01T03:16:48.0317307Z",
+  "contentSha256": "93fea98da99e9572f146dccc990a8446b5d343244f94cc9020c1f70c9b269529",
+  "declaredSha256": "a06b42f1e84632d12d3f3602a3a41cfb50595fad5252694e099c0cf9471fd204",
+  "compatibleSnapshots": ["1.1.0.0.46624", "1.1.0.1.46777", "1.1.0.1.46911"]
+}

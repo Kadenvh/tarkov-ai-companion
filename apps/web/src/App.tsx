@@ -5,7 +5,7 @@
  * committed tactical console, second-monitor glanceable.
  */
 
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "./store";
 import { mapDisplayName } from "./lib/maps";
 import { shouldOpenRaidWorkspace } from "./lib/raidNavigation";
@@ -13,6 +13,7 @@ import type { ProfilesResponse, SyncResponse, TarkovTrackerSyncResponse } from "
 import { TonightsPlan } from "./views/TonightsPlan";
 import { ThisRaidView } from "./views/ThisRaid";
 import { GoalsView } from "./views/Goals";
+import { StoryTracker } from "./views/StoryTracker";
 import { QuartermasterView } from "./views/Quartermaster";
 import { RaidWorkspaceView } from "./views/Debrief";
 import { CopilotView } from "./views/Copilot";
@@ -23,10 +24,14 @@ import { OnboardingModal } from "./views/Onboarding";
 import { RaidOverlay } from "./views/RaidOverlay";
 import { CompactRaidReview } from "./components/RaidLedger";
 
+const TasksView = lazy(() => import("./views/TaskGraph").then((module) => ({ default: module.TasksView })));
+
 type ViewId =
   | "plan"
   | "quartermaster"
   | "goals"
+  | "storyline"
+  | "graph"
   | "raids"
   | "copilot"
   | "environment"
@@ -87,6 +92,8 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
       { id: "plan", label: "Next Raids", icon: "◈" },
       { id: "quartermaster", label: "Raid Preparation", icon: "▤" },
       { id: "goals", label: "Goals", icon: "◇" },
+      { id: "graph", label: "Tasks", icon: "⌘" },
+      { id: "storyline", label: "Storyline", icon: "▣" },
     ],
   },
   {
@@ -114,13 +121,9 @@ function SyncLogsButton(): ReactNode {
     setSyncing(true);
     try {
       const res = await api.post<SyncResponse>("/api/sync");
-      // A capture-only profile has no upstream progression: pulling logs is
-      // right, importing TarkovTracker progress is not (it belongs to another
-      // character). The service refuses it too — this just avoids the round trip.
-      const tracker =
-        health?.planning === "parked"
-          ? null
-          : await api.post<TarkovTrackerSyncResponse>("/api/state/sync/tarkovtracker").catch(() => null);
+      const tracker = health?.progression?.configured
+        ? await api.post<TarkovTrackerSyncResponse>("/api/state/sync/tarkovtracker").catch(() => null)
+        : null;
       window.dispatchEvent(new Event("tac:reconciled"));
       const bits = [
         `${res.parsedEvents} event${res.parsedEvents === 1 ? "" : "s"}`,
@@ -200,6 +203,10 @@ function StatusBar(): ReactNode {
         return "Kappa";
       case "lightkeeper":
         return "Lightkeeper";
+      case "ending":
+        return `${g.endingId[0]?.toUpperCase()}${g.endingId.slice(1)} ending`;
+      case "prestige":
+        return `Prestige ${g.level}`;
       case "level":
         return `Level ${g.level}`;
       case "tasks":
@@ -246,9 +253,9 @@ function StatusBar(): ReactNode {
               {" "}
               <span
                 className="modechip pvp"
-                title="Capture-only seasonal profile: raids are journaled from logs; planning resumes once a validated seasonal snapshot exists (SPEC #11)"
+                title="This profile uses an unrecognized data plane. Progress is isolated until matching world data is validated."
               >
-                capture-only
+                planning parked
               </span>
             </>
           ) : null}
@@ -434,6 +441,8 @@ export function App(): ReactNode {
             {view === "plan" ? <TonightsPlan /> : null}
             {view === "quartermaster" ? <QuartermasterView /> : null}
             {view === "goals" ? <GoalsView /> : null}
+            {view === "storyline" ? <StoryTracker /> : null}
+            {view === "graph" ? <Suspense fallback={<div className="empty">Loading tasks…</div>}><TasksView /></Suspense> : null}
             {view === "raids" ? <RaidWorkspaceView /> : null}
             {view === "copilot" ? <CopilotView /> : null}
             {view === "environment" ? <EnvironmentView /> : null}

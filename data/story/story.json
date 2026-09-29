@@ -289,9 +289,29 @@
     }
   ],
   "endings": [
-    { "id": "savior", "name": "Savior", "subtitle": "For Humanity", "description": "True ending. Trusted Kerman and delivered all the TerraGroup evidence; the truth escapes Tarkov with you and TerraGroup's mask is torn off. Requires the full evidence chain, Fence 4.0 rep and co-op extracts. Biggest reward haul ($200K + cases + weapons)." },
-    { "id": "survivor", "name": "Survivor", "subtitle": "Selfish Escape", "description": "Refused Kerman and bought passage from Prapor (300M/500M roubles). You escape alone while Tarkov burns behind you and TerraGroup is reborn. Cosmetic rewards only." },
-    { "id": "fallen", "name": "Fallen", "subtitle": "Into the Darkness", "description": "Accepted Kerman but refused to gather evidence; escaped via Prapor with the dangerous cargo and $1M. TerraGroup returns as the world's false savior. Rewards: 10M roubles + money case." },
-    { "id": "debtor", "name": "Debtor", "subtitle": "Lightkeeper's Pawn", "description": "Agreed to help Kerman but withheld the evidence; he marked you unreliable. Escaped through Lightkeeper's route, bound by a debt you carry out of Tarkov. Rewards: 120K euros + cases + weapons." }
+    { "id": "savior", "name": "Savior", "subtitle": "For Humanity", "description": "True ending. Trusted Kerman and delivered all the TerraGroup evidence; the truth escapes Tarkov with you and TerraGroup's mask is torn off. Requires the full evidence chain, Fence 4.0 rep and co-op extracts. Biggest reward haul ($200K + cases + weapons).", "route": [
+      { "label": "Armored case", "value": "Keep it or hand it to Prapor", "note": "Changes the recovery chain, but does not select an ending." },
+      { "label": "Kerman's offer", "value": "Accept", "decision": "ticket_kerman", "option": "yes" },
+      { "label": "TerraGroup evidence", "value": "Gather and hand over the required evidence", "decision": "ticket_final", "option": "hand_over_all" },
+      { "label": "Escape route", "value": "Kerman and Fence" }
+    ] },
+    { "id": "survivor", "name": "Survivor", "subtitle": "Selfish Escape", "description": "Refused Kerman and bought passage from Prapor (300M/500M roubles). You escape alone while Tarkov burns behind you and TerraGroup is reborn. Cosmetic rewards only.", "route": [
+      { "label": "Armored case", "value": "Keep it or hand it to Prapor", "note": "Sets the 500M or 300M rouble price." },
+      { "label": "Kerman's offer", "value": "Refuse", "decision": "ticket_kerman", "option": "no" },
+      { "label": "TerraGroup evidence", "value": "Not applicable after refusing Kerman" },
+      { "label": "Escape route", "value": "Prapor" }
+    ] },
+    { "id": "fallen", "name": "Fallen", "subtitle": "Into the Darkness", "description": "Accepted Kerman but refused to gather evidence; escaped via Prapor with the dangerous cargo and $1M. TerraGroup returns as the world's false savior. Rewards: 10M roubles + money case.", "route": [
+      { "label": "Armored case", "value": "Keep it or hand it to Prapor", "note": "Keeping it adds Prapor's recovery tasks." },
+      { "label": "Kerman's offer", "value": "Accept", "decision": "ticket_kerman", "option": "yes" },
+      { "label": "TerraGroup evidence", "value": "Refuse to gather it", "decision": "ticket_evidence", "option": "no" },
+      { "label": "Escape route", "value": "Prapor" }
+    ] },
+    { "id": "debtor", "name": "Debtor", "subtitle": "Lightkeeper's Pawn", "description": "Agreed to help Kerman but withheld the evidence; he marked you unreliable. Escaped through Lightkeeper's route, bound by a debt you carry out of Tarkov. Rewards: 120K euros + cases + weapons.", "route": [
+      { "label": "Armored case", "value": "Keep it or hand it to Prapor", "note": "Changes the case-recovery work, but either remains compatible." },
+      { "label": "Kerman's offer", "value": "Accept", "decision": "ticket_kerman", "option": "yes" },
+      { "label": "TerraGroup evidence", "value": "Gather it, then withhold it (hand in at most 2 major)", "decision": "ticket_final", "option": "withhold_evidence" },
+      { "label": "Escape route", "value": "Lightkeeper" }
+    ] }
   ]
 }

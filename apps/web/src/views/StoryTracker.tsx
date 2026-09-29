@@ -23,6 +23,7 @@ import {
 import { mapDisplayName } from "../lib/maps";
 import { Empty, ProgressBar } from "../components/common";
 import type { StoryChapter, StoryDecision } from "../api/types";
+import { StoryGraph } from "./StoryGraph";
 
 function DecisionModal({
   decision,
@@ -71,14 +72,15 @@ function ChapterBlock({
   onToggle: () => void;
   onDecision: (decisionId: string) => void;
 }): ReactNode {
-  const { story, storyProgress, storyDecisions, setStageDone } = useApp();
+  const { story, storyProgress, storyDecisions, setStageDone, setChapterDone } = useApp();
   const prog = chapterProgress(chapter, storyProgress, storyDecisions);
   const stages = visibleStages(chapter, storyDecisions);
   const decisionById = new Map((story?.decisions ?? []).map((d) => [d.id, d]));
 
   return (
     <div className="chapter">
-      <button className={`ch-head${prog.complete ? " done" : ""}`} onClick={onToggle}>
+      <div className={`ch-head${prog.complete ? " done" : ""}`}>
+        <button className="ch-expand" onClick={onToggle} aria-label={`${expanded ? "Collapse" : "Expand"} ${chapter.name}`}>
         <span className="ch-order">#{chapter.order}</span>
         <span className="ch-name">
           {chapter.name}
@@ -90,10 +92,22 @@ function ChapterBlock({
         <span className="ch-count">
           {prog.done}/{prog.total}
         </span>
-        <span className="ch-count">{expanded ? "▾" : "▸"}</span>
-      </button>
+          <span className="ch-count">{expanded ? "▾" : "▸"}</span>
+        </button>
+        <button className={prog.complete ? "" : "primary"} onClick={() => setChapterDone(stages.map((stage) => stage.id), !prog.complete)}>
+          {prog.complete ? "Mark incomplete" : "Complete"}
+        </button>
+      </div>
       {expanded ? (
         <div className="stages">
+          <div className="story-chapter-intro">
+            <div>
+              {chapter.description ? <p>{chapter.description}</p> : null}
+              {chapter.activation ? <p className="sub"><strong>Activation:</strong> {chapter.activation}</p> : null}
+              {chapter.requirements?.length ? <p className="sub"><strong>Requires:</strong> {chapter.requirements.join(", ")}</p> : null}
+            </div>
+            <a href={chapter.wikiPage} target="_blank" rel="noreferrer">Full Wiki guide ↗</a>
+          </div>
           {stages.map((stage) => {
             const done = storyProgress[stage.id] === true;
             const isDecision = !!stage.decision && storyDecisions[stage.decision!] === undefined;
@@ -147,6 +161,8 @@ export function StoryTracker(): ReactNode {
   const { story, storyProgress, storyDecisions, resetStory } = useApp();
   const [expanded, setExpanded] = useState<string | "all" | null>(null);
   const [modalDecision, setModalDecision] = useState<string | null>(null);
+  const [showGraph, setShowGraph] = useState(false);
+  const [targetEnding, setTargetEnding] = useState<string>("");
 
   if (!story || story.chapters.length === 0) {
     return <Empty>Story dataset unavailable — is the service running?</Empty>;
@@ -163,12 +179,32 @@ export function StoryTracker(): ReactNode {
     storyDecisions,
   ).filter((w) => w.imminent);
   const predicted = story.endings.find((e) => e.id === outlook.predicted);
+  const completeChapters = story.evaluation?.completedChapterIds.length ??
+    chapters.filter((chapter) => chapterProgress(chapter, storyProgress, storyDecisions).complete).length;
+  const planningBlocked = (story.evaluation?.blockers.length ?? 0) > 0;
   const modal = modalDecision
     ? (story.decisions.find((d) => d.id === modalDecision) ?? null)
     : null;
 
   return (
     <div>
+      <div className="pagehead storyline-pagehead">
+        <div>
+          <h2>Storyline</h2>
+          <p className="sub">Track all 10 Wiki-backed chapters manually; the planner carries your next steps into Raid Preparation.</p>
+        </div>
+        <div className="storyline-chapter-count"><strong>{completeChapters}/{chapters.length}</strong><span>chapters complete</span></div>
+      </div>
+      <div className="storyline-overall"><span style={{ width: `${total.pct}%` }} /></div>
+      {planningBlocked ? (
+        <div className="decision-warning">
+          <div className="q">Ending and prestige planning is verification-blocked</div>
+          {(story.evaluation?.blockers ?? []).map((blocker) => (
+            <div key={blocker} className="consequence">{blocker}</div>
+          ))}
+          <div className="sub">Progress can still be recorded, but no ending prediction is presented as reliable.</div>
+        </div>
+      ) : (
       <div className="card ending-card" style={{ borderColor: outlook.lockedIn ? "var(--good)" : "var(--accent-dim)" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
           <strong style={{ fontSize: 19 }}>
@@ -210,6 +246,36 @@ export function StoryTracker(): ReactNode {
           </div>
         ) : null}
       </div>
+      )}
+
+      <section className="card ending-route-planner">
+        <div>
+          <span className="eyebrow">Customize ending</span>
+          <h3>Plan the choices; keep recorded progress truthful</h3>
+          <p className="sub">This is a route preview. It does not overwrite choices you already made.</p>
+        </div>
+        <label>
+          <span>Target ending</span>
+          <select value={targetEnding} onChange={(event) => setTargetEnding(event.target.value)}>
+            <option value="">Choose an ending…</option>
+            {story.endings.map((ending) => <option key={ending.id} value={ending.id}>{ending.name}</option>)}
+          </select>
+        </label>
+        {targetEnding ? (
+          <div className="ending-route-steps">
+            {(story.endings.find((ending) => ending.id === targetEnding)?.route ?? []).map((step) => {
+              const actual = step.decision ? storyDecisions[step.decision] : undefined;
+              const matches = !step.option || actual === undefined || actual === step.option;
+              return <div className={`ending-route-step${matches ? "" : " conflict"}`} key={step.label}>
+                <strong>{step.label}</strong>
+                <span>{step.value}</span>
+                {actual !== undefined && step.option ? <small>{matches ? "Your recorded choice matches" : "Conflicts with your recorded choice"}</small> : null}
+                {step.note ? <small>{step.note}</small> : null}
+              </div>;
+            })}
+          </div>
+        ) : null}
+      </section>
 
       {warnings.map((warning) => (
         <div key={warning.decisionId} className="decision-warning">
@@ -230,6 +296,9 @@ export function StoryTracker(): ReactNode {
         <button onClick={() => setExpanded(expanded === "all" ? null : "all")}>
           {expanded === "all" ? "Collapse all" : "Expand all"}
         </button>
+        <button className={showGraph ? "primary" : ""} onClick={() => setShowGraph(!showGraph)}>
+          {showGraph ? "Tracker list" : "Route graph"}
+        </button>
         <button
           className="danger"
           onClick={() => {
@@ -240,7 +309,7 @@ export function StoryTracker(): ReactNode {
         </button>
       </div>
 
-      {chapters.map((chapter) => (
+      {showGraph ? <StoryGraph /> : chapters.map((chapter) => (
         <ChapterBlock
           key={chapter.id}
           chapter={chapter}

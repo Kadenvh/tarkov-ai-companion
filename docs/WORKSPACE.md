@@ -61,6 +61,7 @@ Use the UI's **Sync logs** action or `POST /api/sync`. On Zoe,
 | Mutable app data | `TAC_DATA_DIR` | `<repo>\data\local` in development |
 | Static snapshots | `TAC_SNAPSHOT_DIR` | `<repo>\data\snapshots` |
 | Story data | `TAC_STORY_DIR` | `<repo>\data\story` |
+| Pinned progression overlay | `TAC_OVERLAY_DIR` | `<repo>\data\overlay` |
 | HERO EFT logs | `TAC_LOGS_DIR` | `V:\Battlestate Games\Escape from Tarkov\Logs` |
 | Continuous watch | `TAC_NO_WATCH` | `1` |
 | TarkovMonitor app | external installation | `C:\TarkovMonitor` |
@@ -70,6 +71,74 @@ Use `corepack pnpm start:all` for normal source-tree startup on Zoe. It starts
 then runs `corepack pnpm app:dev` for the Companion desktop, service, and agent.
 Use `app:dev` alone when TarkovMonitor is already managed separately or should
 remain stopped during development.
+
+The packaged Electron app uses `%APPDATA%\Tarkov AI Companion\data`, separate
+from development state. Before first packaged use on Zoe, close the Companion
+and run `corepack pnpm app:data:import`; it backs up any installed data and
+copies the local profile configuration and closed SQLite databases without
+printing tokens. This is a local migration step, never installer payload.
+
+`corepack pnpm app:dist` produces an installer but does not replace the installed
+application. For a clean, confidence-checked local update, run
+`corepack pnpm app:refresh` (`app:install` is an alias). It validates the
+workspace, runs typechecking and tests, removes only generated build outputs,
+packages the current workspace, gracefully stops the desktop shell and its
+supervised sidecars, silently installs, starts, and verifies the desktop,
+service, and agent health endpoints. If graceful control is unavailable, its
+fallback is restricted to executables under the install directory and known
+source-run Companion entry points. It never stops TarkovMonitor or EFT. Profile
+data under Electron's writable user-data directory is not installer payload and
+is preserved.
+
+Packaged builds default `TAC_NO_WATCH=1`, so mounting HERO's logs or recording
+share cannot silently enable one-second SMB polling. `POST /api/sync` remains
+the log-ingest path. A same-PC operator who deliberately wants continuous
+watching must launch the package with an explicit `TAC_NO_WATCH=0` environment
+override; this is not the supported Zoe topology.
+
+## Dual-PC telemetry pairing
+
+The experiment database is global at `<TAC_DATA_DIR>/telemetry/experiment.sqlite`;
+it is not copied into, or switched with, a character profile. The dedicated
+listener is disabled by default and opens only when all pairing values exist:
+
+```text
+TAC_TELEMETRY_TLS_KEY=<ZOE private-key path>
+TAC_TELEMETRY_TLS_CERT=<ZOE certificate path>
+TAC_TELEMETRY_TLS_CA=<private CA certificate path>
+TAC_TELEMETRY_HERO_FINGERPRINT=<paired HERO client SHA-256 fingerprint>
+TAC_TELEMETRY_PORT=7443
+TAC_TELEMETRY_BIND=<reserved ZOE LAN address>
+```
+
+The installed app may instead persist the equivalent `telemetry` object in its
+local `config.json` (`tlsKey`, `tlsCert`, `tlsCa`, `heroFingerprint`, `port`,
+`bind`). Environment variables win. Generate a private pairing locally with
+PowerShell 7 via `pwsh -NoProfile -File scripts/workspace/pair-telemetry.ps1`;
+the script refuses to rotate existing material unless `-Force` is explicit.
+It does not add firewall rules or copy the HERO private key.
+
+Certificate creation/storage, the ZOE Private-profile firewall rule restricted
+to HERO's reserved address, and Windows-service installation on HERO are manual
+operations. Do not put private keys or thumbprints in tracked files. Partial
+configuration fails closed; certificate errors never fall back to HTTP. HERO
+must have no inbound listener or firewall exception.
+
+Do not begin a decision-quality baseline until the BIOS/Realtek update choice
+in `TARKOV_DUAL_PC_TELEMETRY_EXPERIMENT_SPEC.md` is explicitly resolved and a
+configuration epoch is captured. The Companion does not make that choice or
+apply BIOS, driver, NIC, Process Lasso, route, optimizer, router, or QoS changes.
+
+Use **Settings & Perf → Perf → HERO experiment qualification** as the machine
+handoff after HERO work. Record the installed BIOS/NIC versions and GameFirst
+mode there; the values persist in the global experiment database and survive
+profile changes and app restarts. `OBSERVE_ONLY` means all GameFirst shaping,
+TCP, power-mode, and router controls are verified off and still requires an A/A
+observer qualification. `MANAGED` is a labeled treatment, never a direct
+baseline. The authoritative state and handoff history remain in the root
+experiment specification; do not put certificates or tokens in either place.
+Selecting `Updated + verified` without both exact version strings remains
+blocked by design.
 
 ## Stream Deck development
 
@@ -166,19 +235,22 @@ corepack pnpm snapshot <eft-version>
 corepack pnpm --filter @tac/data-core diff <old-version> <new-version> --mode regular
 corepack pnpm --filter @tac/data-core diff <old-version> <new-version> --mode pve
 corepack pnpm snapshot:activate <eft-version>
+# To promote only an independently validated Seasonal world:
+corepack pnpm snapshot:activate <eft-version> --mode pvp-season
 corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm build:web
 ```
 
 `snapshot` writes an immutable directory but leaves the runtime unchanged.
-`snapshot:activate` validates both mode graphs and then updates
-`data/snapshots/ACTIVE`. Restart the service after promotion and confirm
+`snapshot:activate` validates Regular and PvE before updating
+`data/snapshots/ACTIVE`. With `--mode`, it validates and updates only
+`data/snapshots/ACTIVE.<mode>`. Restart the service after promotion and confirm
 `GET /api/health` reports the selected `snapshotVersion`.
 
-KORD BREACH Seasonal Character data must remain separate from `regular` and
-`pve`. Do not create a seasonal profile or import seasonal progress until its
-identity is reliably observable from a safe source.
+KORD BREACH Seasonal Character data remains separate from `regular` and `pve`.
+Use the `main-pvp-season` profile and only an `SZN_` token for its read-only
+progress import; never reuse a Regular token or snapshot as a fallback.
 
 ## Known local caveats
 

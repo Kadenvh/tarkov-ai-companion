@@ -23,10 +23,6 @@ export {
   type SettingDiff,
 } from "./profiles.js";
 export {
-  ADS_ONE_TO_ONE_COEFFICIENT,
-  ADS_ONE_TO_ONE_TOLERANCE,
-  adsOneToOne,
-  adsMatchesOneToOne,
   readSensitivity,
   auditConfig,
   type AuditSeverity,

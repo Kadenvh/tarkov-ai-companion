@@ -11,6 +11,8 @@ import { fmtMinutes, fmtNumber, fmtRubles } from "../lib/format";
 import { Badge, Empty } from "../components/common";
 import type { AcquisitionItem, AcquisitionRoute, PreparationState } from "../api/types";
 import { mapDisplayName } from "../lib/maps";
+import { StoryPreparation } from "../components/StoryPreparation";
+import { MapTaskPreparation } from "../components/MapTaskPreparation";
 
 const LEGACY_READINESS_KEY = "tac-preparation-ready";
 type PreparationDraft = Omit<PreparationState, "schemaVersion" | "updatedAt">;
@@ -189,6 +191,9 @@ export function QuartermasterView(): ReactNode {
         TarkovTracker owns progression, Tarkov.dev supplies economy facts, and Rat Scanner identifies individual items.
         The Companion combines those baselines with your explicit ownership and risk limits to make the next raids actionable.
       </p>
+
+      <StoryPreparation />
+      <MapTaskPreparation />
 
       {draft ? (
         <section className="card economy-profile">

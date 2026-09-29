@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEftSettings } from "../src/eft-settings.js";
-import {
-  auditConfig,
-  adsOneToOne,
-  adsMatchesOneToOne,
-  readSensitivity,
-  ADS_ONE_TO_ONE_COEFFICIENT,
-} from "../src/audit.js";
+import { auditConfig, readSensitivity } from "../src/audit.js";
 import type { AuditFinding } from "../src/audit.js";
 
 const FIXTURE_DIR = resolve(fileURLToPath(import.meta.url), "../fixtures/audit-config");
@@ -67,38 +61,23 @@ describe("Config Audit — meta divergence", () => {
   });
 });
 
-describe("ADS 1:1 helper", () => {
-  it("adsOneToOne = hipfire × √2 and the constant is √2", () => {
-    expect(ADS_ONE_TO_ONE_COEFFICIENT).toBe(Math.SQRT2);
-    expect(adsOneToOne(0.192)).toBeCloseTo(0.2715, 4);
-    expect(adsOneToOne(1)).toBeCloseTo(1.41421356, 6);
-  });
-
-  it("matches a real 1:1 ADS within tolerance, rejects equal-to-hipfire and way-off", () => {
-    expect(adsMatchesOneToOne(0.192, 0.27)).toBe(true); // 0.192×1.414 ≈ 0.2715
-    expect(adsMatchesOneToOne(0.192, 0.192)).toBe(false); // equal-to-hipfire is NOT 1:1
-    expect(adsMatchesOneToOne(0.192, 0.5)).toBe(false); // way over
-    expect(adsMatchesOneToOne(0, 0.27)).toBe(false); // guards non-positive
-  });
-
-  it("readSensitivity pulls hipfire/ads/optic and computes the 1:1 view", () => {
+describe("sensitivity readout", () => {
+  it("reads raw hipfire/ADS/optic/FOV values without inventing a match", () => {
     const s = readSensitivity(loadEftSettings(FIXTURE_DIR));
     expect(s.hipfire).toBe(0.192);
     expect(s.ads).toBe(0.27);
     expect(s.optic).toBe(1.0);
-    expect(s.oneToOneTarget).toBeCloseTo(0.2715, 4);
+    expect(s.baseFov).toBe(69);
     expect(s.ratio).toBeCloseTo(0.27 / 0.192, 4);
-    expect(s.matchesOneToOne).toBe(true);
   });
 });
 
-describe("audit ↔ 1:1 reconciliation", () => {
-  it("does NOT flag a 1.42-correct ADS as an outlier — it's a green confirmation instead", () => {
+describe("audit sensitivity boundary", () => {
+  it("does not promote the legacy 1.42 ratio to a confirmed fact", () => {
     const { findings, confirmations } = auditConfig(loadEftSettings(FIXTURE_DIR));
     // No divergence finding ever references a mouse/Control key.
     expect(findings.every((f) => !f.key.startsWith("Control."))).toBe(true);
-    // The 1:1 ADS shows up as an on-meta confirmation, not an outlier.
-    expect(confirmations.some((c) => c.key === "Control.MouseAimingSensitivity")).toBe(true);
+    expect(confirmations.some((c) => c.key === "Control.MouseAimingSensitivity")).toBe(false);
   });
 });
 
@@ -108,7 +87,6 @@ describe("graceful degradation", () => {
     const res = auditConfig(empty);
     expect(res.findings).toEqual([]);
     expect(res.confirmations).toEqual([]);
-    expect(res.sensitivity.matchesOneToOne).toBe(false);
     expect(res.sensitivity.hipfire).toBeUndefined();
   });
 });

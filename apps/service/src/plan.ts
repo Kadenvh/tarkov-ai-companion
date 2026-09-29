@@ -3,7 +3,6 @@ import { z } from "zod";
 import { KAPPA_REWORK, loadTraders, type LoadedWorld } from "@tac/data-core";
 import {
   buildPlan,
-  resolveGoalTasks,
   taskExclusivityWarnings,
   toSim,
   wantsKappa,
@@ -17,10 +16,11 @@ import {
   type PlannerWeights,
 } from "@tac/planner";
 import { missionEvidence, type MissionEvidence, type ProfileStore } from "@tac/state-engine";
+import { compileGoals, type GoalCompilationReceipt } from "./goal-receipt.js";
 
 /**
  * Plan pipeline (M3.2 service wiring): store.toPlayerState() →
- * resolveGoalTasks(goals from meta) → buildPlan(horizon, weights) → attach
+ * compileGoals(goals from meta) → buildPlan(horizon, weights) → attach
  * per-raid foresight warnings + a content hash. Cached per horizon; the cache
  * is invalidated on `state.changed` and rebuilt after a ~1.5 s debounce,
  * broadcasting `plan.updated` when the plan content actually changed.
@@ -36,6 +36,8 @@ export const EFFORT_MINIMUM_SAMPLES = 3;
 export const GoalSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("kappa") }),
   z.object({ type: z.literal("lightkeeper") }),
+  z.object({ type: z.literal("ending"), endingId: z.enum(["savior", "survivor", "fallen", "debtor"]) }),
+  z.object({ type: z.literal("prestige"), level: z.number().int().min(1).max(6) }),
   z.object({ type: z.literal("level"), level: z.number().int().min(1).max(79) }),
   z.object({ type: z.literal("tasks"), ids: z.array(z.string()).min(1) }),
 ]);
@@ -60,6 +62,7 @@ export interface PlanBundle {
   horizon: number;
   goals: Goal[];
   weights: PlannerWeights;
+  goalReceipt: GoalCompilationReceipt;
   plan: Plan;
   /** foresight warnings per planned raid (index-aligned with plan.raids) */
   foresight: RaidForesight[];
@@ -124,10 +127,8 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
   const goals = goalsOf(store);
   const weights = weightsOf(store);
   const state = PlayerState.parse(store.toPlayerState());
-  const goalSet = resolveGoalTasks(world.graph, goals, {
-    completed: new Set(state.completedTasks),
-    failed: new Set(state.failedTasks),
-  });
+  const compiled = compileGoals(world, store, goals);
+  const goalSet = new Set(compiled.compilation.taskIds);
   const curve = new LevelCurve(world.playerLevels);
   const sim = toSim(state, (l) => curve.xpForLevel(l));
   const loyalty = wantsKappa(goals) ? kappaLoyaltyTargets(world, state) : undefined;
@@ -165,7 +166,7 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
   }));
 
   const hash = createHash("sha256")
-    .update(JSON.stringify({ goals, weights, plan, foresight, calibrationEnabled, evidence }))
+    .update(JSON.stringify({ goals, weights, goalReceipt: compiled.receipt, plan, foresight, calibrationEnabled, evidence }))
     .digest("hex")
     .slice(0, 16);
 
@@ -184,6 +185,7 @@ export function buildPlanBundle(world: LoadedWorld, store: ProfileStore, horizon
     horizon,
     goals,
     weights,
+    goalReceipt: compiled.receipt,
     plan,
     foresight,
     mapNames,

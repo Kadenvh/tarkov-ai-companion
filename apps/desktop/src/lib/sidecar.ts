@@ -66,7 +66,7 @@ export interface BuildSpawnOptions {
   /**
    * Env injected ONLY in packaged mode, applied last (wins over baseEnv). Used
    * to point the sidecars' @tac/data-core path resolution at the installed
-   * layout: `TAC_SNAPSHOT_DIR` / `TAC_STORY_DIR` (read-only, under
+   * layout: `TAC_SNAPSHOT_DIR` / `TAC_STORY_DIR` / `TAC_OVERLAY_DIR` (read-only, under
    * `<resourcesPath>/data`) and `TAC_DATA_DIR` (writable, under the app's
    * userData dir). Ignored on the dev path, so the REPO_ROOT defaults stand.
    */

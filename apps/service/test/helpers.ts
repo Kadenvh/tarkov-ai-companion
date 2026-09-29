@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
+import type { GameMode } from "@tac/shared";
 import { loadWorld, loadMarket, type LoadedWorld, type Market } from "@tac/data-core";
 import { buildApp, type BuildAppOptions } from "../src/app.js";
 
@@ -15,16 +16,24 @@ import { buildApp, type BuildAppOptions } from "../src/app.js";
 
 process.env["TAC_NO_WATCH"] = "1";
 
-let world: LoadedWorld | null = null;
-let market: Market | null = null;
+const worlds = new Map<GameMode, LoadedWorld>();
+const markets = new Map<GameMode, Market>();
 
 /** Real on-disk snapshot world (regular mode), loaded once per test file. */
-export function testWorld(): LoadedWorld {
-  return (world ??= loadWorld("regular"));
+export function testWorld(mode: GameMode = "regular"): LoadedWorld {
+  const cached = worlds.get(mode);
+  if (cached) return cached;
+  const world = loadWorld(mode);
+  worlds.set(mode, world);
+  return world;
 }
 
-export function testMarket(): Market {
-  return (market ??= loadMarket("regular"));
+export function testMarket(mode: GameMode = "regular"): Market {
+  const cached = markets.get(mode);
+  if (cached) return cached;
+  const market = loadMarket(mode);
+  markets.set(mode, market);
+  return market;
 }
 
 export function tempDir(prefix = "tac-service-"): string {
@@ -43,8 +52,8 @@ export async function testApp(opts: Partial<BuildAppOptions> = {}): Promise<Fast
     memoryDb: true,
     world: w,
     market: testMarket(),
-    loadWorldFn: () => w,
-    loadMarketFn: () => testMarket(),
+    loadWorldFn: testWorld,
+    loadMarketFn: testMarket,
     isGameRunning: () => false,
     agentUrl: DEAD_AGENT_URL,
     // point at an empty dir so a real apps/web/dist never leaks into tests

@@ -15,6 +15,7 @@ import { registerTelemetryRoutes } from "./routes/telemetry.js";
 import { registerAgentRoutes } from "./routes/agent.js";
 import { registerPlatformRoutes } from "./routes/platform.js";
 import { registerIntegrationRoutes } from "./routes/integrations.js";
+import { registerGraphRoutes } from "./routes/graph.js";
 
 /**
  * Fastify app factory (M5.1) — builds the fully-registered app WITHOUT
@@ -76,10 +77,6 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   app.get("/ws", { websocket: true }, (socket) => {
     const hubSocket = socket as unknown as HubSocket;
     rt.hub.add(hubSocket);
-    // A live WS client is telemetry demand: keep the poller sampling while it is
-    // connected, and release it on close so idle-stop can wind nvidia-smi down.
-    rt.telemetry.retain();
-    hubSocket.on("close", () => rt.telemetry.release());
   });
 
   registerCoreRoutes(app, rt);
@@ -90,6 +87,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   registerAgentRoutes(app, rt);
   registerPlatformRoutes(app, rt);
   registerIntegrationRoutes(app, rt);
+  registerGraphRoutes(app, rt);
 
   // Serve the web build at / with SPA fallback (§6): non-/api GETs -> index.html.
   const staticDir = opts.staticDir ?? defaultWebDist();

@@ -21,7 +21,7 @@ export const ProfileEntry = z.object({
   /** `<accountLabel>-<plane>` (CONTRACTS §2), e.g. `main-regular`, `main-pvp-season` */
   key: z.string().regex(/^[\w.-]+$/),
   label: z.string(),
-  /** session plane: `regular`/`pve` plan; `pvp-season` is capture-only (SPEC #11) */
+  /** isolated world/progression plane; unknown future modes are never configured */
   gameMode: SessionMode,
 });
 export type ProfileEntry = z.infer<typeof ProfileEntry>;
@@ -29,7 +29,16 @@ export type ProfileEntry = z.infer<typeof ProfileEntry>;
 export const ServiceConfig = z.object({
   profiles: z.array(ProfileEntry).min(1),
   activeProfile: z.string(),
+  /** Legacy single-mode token; retained so existing installs migrate without losing it. */
   tarkovTrackerToken: z.string().optional(),
+  /** TarkovTracker tokens are scoped to one progression plane by their prefix. */
+  tarkovTrackerTokens: z
+    .object({
+      regular: z.string().optional(),
+      pve: z.string().optional(),
+      "pvp-season": z.string().optional(),
+    })
+    .optional(),
   /**
    * Minutes between scheduled TarkovTracker read syncs (SPEC-8, read-mostly
    * mirror). Default ~10 when absent; `0` disables the scheduled feed (an
@@ -60,6 +69,16 @@ export const ServiceConfig = z.object({
       allowHosts: z.array(z.string()).default([]),
     })
     .optional(),
+  telemetry: z
+    .object({
+      tlsKey: z.string().min(1),
+      tlsCert: z.string().min(1),
+      tlsCa: z.string().min(1),
+      heroFingerprint: z.string().min(1),
+      port: z.number().int().min(1).max(65535).default(7443),
+      bind: z.string().min(1),
+    })
+    .optional(),
 });
 export type ServiceConfig = z.infer<typeof ServiceConfig>;
 
@@ -76,6 +95,15 @@ export const LOCAL_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "[::1]"
 
 export const DEFAULT_PORT = 3141;
 export const DEFAULT_AGENT_PORT = 3142;
+
+export interface TelemetryConfig {
+  tlsKey: string;
+  tlsCert: string;
+  tlsCa: string;
+  heroFingerprint: string;
+  port: number;
+  bind: string;
+}
 
 export function defaultConfig(): ServiceConfig {
   return {
@@ -121,6 +149,27 @@ export function saveConfig(config: ServiceConfig, dataDir: string = defaultDataD
 export function servicePort(): number {
   const raw = Number(process.env["TAC_PORT"]);
   return Number.isInteger(raw) && raw > 0 ? raw : DEFAULT_PORT;
+}
+
+export function resolveTelemetryConfig(config?: ServiceConfig): TelemetryConfig | null {
+  const values = {
+    tlsKey: process.env["TAC_TELEMETRY_TLS_KEY"] ?? config?.telemetry?.tlsKey,
+    tlsCert: process.env["TAC_TELEMETRY_TLS_CERT"] ?? config?.telemetry?.tlsCert,
+    tlsCa: process.env["TAC_TELEMETRY_TLS_CA"] ?? config?.telemetry?.tlsCa,
+    heroFingerprint: process.env["TAC_TELEMETRY_HERO_FINGERPRINT"] ?? config?.telemetry?.heroFingerprint,
+  };
+  const present = Object.values(values).filter(Boolean).length;
+  if (present === 0) return null;
+  if (present !== 4) throw new Error("telemetry mTLS configuration is incomplete; key, cert, CA, and HERO fingerprint are all required");
+  const envPort = Number(process.env["TAC_TELEMETRY_PORT"]);
+  return {
+    tlsKey: values.tlsKey!,
+    tlsCert: values.tlsCert!,
+    tlsCa: values.tlsCa!,
+    heroFingerprint: values.heroFingerprint!,
+    port: Number.isInteger(envPort) && envPort > 0 && envPort <= 65535 ? envPort : (config?.telemetry?.port ?? 7443),
+    bind: process.env["TAC_TELEMETRY_BIND"] ?? config?.telemetry?.bind ?? "0.0.0.0",
+  };
 }
 
 /** Agent base URL: TAC_AGENT_URL > config.agentUrl > localhost:TAC_AGENT_PORT. */

@@ -14,6 +14,8 @@ import {
 } from "./lib/sidecar.js";
 import { startDesktopControlServer, type ControlReply } from "./lib/control.js";
 
+app.setName("Tarkov AI Companion");
+
 /**
  * @tac/desktop — Electron app shell (SPEC-9 M11.1). The main process is a
  * lifecycle manager: it spawns the existing @tac/service (:3141) and
@@ -80,7 +82,7 @@ function sidecarConfigs(ports: { service: number; agent: number }): SidecarConfi
 
 /**
  * Packaged-mode env pointing the sidecars at the installed layout: read-only
- * snapshots/story + the built web UI ship under `resources/` (electron-builder
+ * snapshots/story/overlay + the built web UI ship under `resources/` (electron-builder
  * `extraResources`), the writable data-local root lives under the app's userData
  * dir (never Program Files). Empty in dev, so the sidecars keep their
  * REPO_ROOT-based defaults.
@@ -95,8 +97,10 @@ function packagedDataEnv(): Record<string, string> {
   return {
     TAC_SNAPSHOT_DIR: resolve(process.resourcesPath, "data", "snapshots"),
     TAC_STORY_DIR: resolve(process.resourcesPath, "data", "story"),
+    TAC_OVERLAY_DIR: resolve(process.resourcesPath, "data", "overlay"),
     TAC_DATA_DIR: resolve(app.getPath("userData"), "data"),
     TAC_WEB_DIR: resolve(process.resourcesPath, "sidecars", "web", "dist"),
+    TAC_NO_WATCH: process.env["TAC_NO_WATCH"] ?? "1",
   };
 }
 
@@ -364,6 +368,7 @@ function startControlServer(): void {
       syncLogs: () => proxyService("/api/sync", "POST"),
       recordPulse: (score) => proxyService("/api/raid/pulse", "POST", { score }),
       raidState: () => proxyService("/api/raid/pulse", "GET"),
+      quitApp: () => app.quit(),
     },
     (error) => log(`Stream Deck control server unavailable on 127.0.0.1:${DESKTOP_CONTROL_PORT}: ${error.message}`),
   );

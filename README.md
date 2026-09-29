@@ -66,9 +66,21 @@ To connect your live progress, paste a TarkovTracker API token (from your [Tarko
 
 ```bash
 corepack pnpm app:dist              # builds the web UI + an NSIS .exe installer under apps/desktop/dist
+corepack pnpm app:install           # builds, installs over the per-user copy, and restarts the app
+corepack pnpm app:refresh           # clean, validated alias for app:install (recommended local release check)
 ```
 
-The installer bundles the service, agent, a Node 24+ runtime, the web UI, and read-only game data into one tray app. (MSI packaging and auto-update are structured but deferred; a personal build ships unsigned — expect a Windows SmartScreen prompt.)
+`app:dist` only creates the installer; it does not update the executable under
+`%LOCALAPPDATA%\Programs`. Use `app:refresh` for the confidence path: it checks
+the workspace, runs typechecking and tests, removes only generated build
+outputs, builds a fresh installer, gracefully stops the Companion (with a
+process-owned fallback), installs, starts, and requires desktop, service, and
+agent health checks to pass. It preserves `%APPDATA%\Tarkov AI Companion`, so
+profiles, progress, calibration data, and local configuration survive. The
+installer bundles the service, agent, a Node
+24+ runtime, the web UI, and read-only game data into one tray app. (MSI
+packaging and auto-update are structured but deferred; a personal build ships
+unsigned — expect a Windows SmartScreen prompt.)
 
 ## Architecture (monorepo)
 

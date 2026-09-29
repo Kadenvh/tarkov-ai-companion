@@ -9,6 +9,7 @@ import {
 import { buildSourceRegistry } from "../src/registries.js";
 import type { ServiceConfig } from "../src/config.js";
 import { TrackerSyncScheduler } from "../src/tracker-sync.js";
+import { trackerTaskSummary } from "../src/tracker-task-summary.js";
 import { closeApps, testApp } from "./helpers.js";
 
 /**
@@ -50,7 +51,7 @@ const withToken = (): ServiceConfig => ({
   tarkovTrackerToken: "PVP_tkn",
 });
 
-/** Config with a capture-only seasonal profile alongside the regular one. */
+/** Config with isolated tokens for all three known progression planes. */
 const withSeasonal = (active = "main-pvp-season"): ServiceConfig => ({
   profiles: [
     { key: "main-regular", label: "Main (PvP)", gameMode: "regular" },
@@ -59,35 +60,41 @@ const withSeasonal = (active = "main-pvp-season"): ServiceConfig => ({
   ],
   activeProfile: active,
   tarkovTrackerToken: "PVP_tkn",
+  tarkovTrackerTokens: { regular: "PVP_tkn", pve: "PVE_tkn", "pvp-season": "SZN_tkn" },
 });
 
 /**
- * Regression guard (2026-08-06 incident): the UI Sync button calls this route
- * directly, so gating only the scheduler let a PvP progression import land on
- * the capture-only seasonal profile — merging another character's progress into
- * it. Every progression-import entry point must refuse.
+ * Tokens are mode-bound. Seasonal has its own SZN_ projection and must never
+ * consume the regular PVP_ projection that caused the 2026-08-06 incident.
  */
-describe("progression import is refused on planes with no upstream source", () => {
+describe("progression import is scoped to the active plane", () => {
   afterEach(closeApps);
 
-  it("409s the on-demand sync on a capture-only seasonal profile and writes nothing", async () => {
-    const sources = buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() });
+  it("syncs the isolated Seasonal projection with Seasonal planning active", async () => {
+    const sources = buildSourceRegistry({ token: "SZN_tkn", fetchImpl: ttFetch() });
     const app = await testApp({ config: withSeasonal(), sources, trackerSyncIntervalMs: 0 });
 
     const res = await app.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
-    expect(res.statusCode).toBe(409);
-    expect(res.json().error).toMatch(/unavailable/i);
+    expect(res.statusCode).toBe(200);
 
-    // the store must be untouched — no task rows, no reconciliation receipt
     const state = (await app.inject({ method: "GET", url: "/api/state" })).json();
-    expect(state.tasks).toHaveLength(0);
+    expect(state.tasks).toHaveLength(2);
     const health = (await app.inject({ method: "GET", url: "/api/health" })).json();
-    expect(health.planning).toBe("parked");
+    expect(health.planning).toBe("active");
     expect(health.progression.schedulerRunning).toBe(false);
+    const gameEdition = Number(app.tac.store.getMeta("gameEdition"));
+    expect(health.progression.upstreamTasks).toEqual(trackerTaskSummary({
+      graph: app.tac.world().graph,
+      states: app.tac.store.getTasks(),
+      faction: app.tac.store.faction,
+      gameEdition: Number.isFinite(gameEdition) ? gameEdition : undefined,
+      prestige: app.tac.store.prestige,
+      editions: app.tac.world().editions,
+    }));
   });
 
   it("409s the token-import route too, and refuses a PVP_ token on the PvE plane", async () => {
-    const sources = buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() });
+    const sources = buildSourceRegistry({ token: "SZN_tkn", fetchImpl: ttFetch() });
     const seasonal = await testApp({ config: withSeasonal(), sources, trackerSyncIntervalMs: 0 });
     const imported = await seasonal.inject({
       method: "POST",
@@ -95,6 +102,7 @@ describe("progression import is refused on planes with no upstream source", () =
       payload: { token: "PVP_tkn" },
     });
     expect(imported.statusCode).toBe(409);
+    expect(imported.json().reason).toMatch(/PVP_/);
 
     // same class of bug across supported planes: a PvP token must not populate PvE
     const pve = await testApp({
@@ -102,7 +110,11 @@ describe("progression import is refused on planes with no upstream source", () =
       sources: buildSourceRegistry({ token: "PVP_tkn", fetchImpl: ttFetch() }),
       trackerSyncIntervalMs: 0,
     });
-    const crossed = await pve.inject({ method: "POST", url: "/api/state/sync/tarkovtracker" });
+    const crossed = await pve.inject({
+      method: "POST",
+      url: "/api/state/import/tarkovtracker",
+      payload: { token: "PVP_tkn" },
+    });
     expect(crossed.statusCode).toBe(409);
     expect(crossed.json().reason).toMatch(/PVP_/);
   });

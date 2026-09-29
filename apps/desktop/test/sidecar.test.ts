@@ -128,12 +128,16 @@ describe("buildSidecarSpawn", () => {
         packagedEnv: {
           TAC_SNAPSHOT_DIR: "C:/app/resources/data/snapshots",
           TAC_STORY_DIR: "C:/app/resources/data/story",
+          TAC_OVERLAY_DIR: "C:/app/resources/data/overlay",
           TAC_DATA_DIR: "C:/Users/x/AppData/Roaming/TAC/data",
+          TAC_NO_WATCH: "1",
         },
       });
       expect(plan.env["TAC_SNAPSHOT_DIR"]).toBe("C:/app/resources/data/snapshots");
       expect(plan.env["TAC_STORY_DIR"]).toBe("C:/app/resources/data/story");
+      expect(plan.env["TAC_OVERLAY_DIR"]).toBe("C:/app/resources/data/overlay");
       expect(plan.env["TAC_DATA_DIR"]).toBe("C:/Users/x/AppData/Roaming/TAC/data");
+      expect(plan.env["TAC_NO_WATCH"]).toBe("1");
     });
   });
 

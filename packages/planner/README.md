@@ -15,7 +15,8 @@ corepack pnpm --filter @tac/planner test
 - `state.ts` — `PlayerState` (persisted, TarkovTracker-shaped) + `SimState` (solver working set).
 - `levels.ts` — `LevelCurve`: XP↔level over the 79-row tarkov.dev curve.
 - `availability.ts` — is a task doable now? Honors level/faction/prereqs (`complete`·`failed`·`active`)/lock-out. `blockedOnlyByLevel` powers stall detection.
-- `goals.ts` — goal → target tasks → full prerequisite closure. Goals: `kappa`, `lightkeeper`, `level`, `tasks`.
+- `goals.ts` — namespace-aware goal compiler for Kappa, Lightkeeper, selected endings, prestige levels, account levels, and custom tasks. It emits canonical story targets (with branch conditions), sequential prestige stages, and evidence-backed story OR gates without flattening them into fake trader tasks. The service exposes this as a goal-critical receipt and refuses blocked goal writes.
+- `story-state.ts` — evaluates canonical player story progress. Exclusive branches count as one OR unit, conjunctive route conditions select the applicable path, invalid IDs are exposed, and a Wiki-unverified chapter is `blocked` rather than guessed complete.
 - `director.ts` — **Raid Director**: classifies tasks, derives map candidates from compatible active objectives, scores goal value/downstream unlocks/XP against effort, returns the next two ranked alternatives, and replans over a rolling horizon. Maps are outputs, not preference controls.
 - `effort.ts` — objective constraints and conservative effort baselines, optionally adjusted by review-confirmed per-objective/map evidence after the explicit sample floor.
 - `foresight.ts` — **Foresight Guard**: task-exclusivity warnings (completing X fails Y — escalates to `critical` when Y is a goal/Kappa/LK task) + story `endingReachability`.

@@ -1,12 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isGameMode, type GameMode, type SessionMode } from "@tac/shared";
 import {
   loadWorld,
   loadMarket,
-  parseStoryDataset,
   detectGameVersion,
-  storyDir,
   checkInvariants,
   diffSnapshots,
   snapshotExists,
@@ -29,6 +26,7 @@ import {
   listRaids,
   saveRaidPlanSnapshot,
   type RaidPlanSnapshot,
+  TelemetryExperimentStore,
 } from "@tac/state-engine";
 import { isEftRunning, type NvidiaSmiRunner } from "@tac/environment";
 import type { ConnectorRegistry } from "@tac/connectors";
@@ -54,6 +52,8 @@ import {
 import { TelemetryScheduler, TelemetrySampler } from "./telemetry.js";
 import { buildConnectorRegistry, buildSourceRegistry, type SourceQuotaSeed } from "./registries.js";
 import { resolveMapId } from "./map-identity.js";
+import { trackerTaskSummary } from "./tracker-task-summary.js";
+import { ZoeObserver } from "./zoe-observer.js";
 
 /** Default minutes between scheduled TarkovTracker read syncs (config override wins). */
 export const DEFAULT_TRACKER_SYNC_MINUTES = 10;
@@ -68,19 +68,26 @@ export const TRACKER_SYNC_QUOTA_FLOOR = 50;
 
 /** Outcome of a best-effort TarkovTracker read sync — never a thrown error. */
 /**
- * TarkovTracker API tokens are minted per game mode and carry a `PVP_` / `PVE_`
+ * TarkovTracker API tokens are minted per game mode and carry a `PVP_`, `PVE_`,
+ * or `SZN_`
  * prefix (their PR #608 enforces prefix↔mode agreement server-side). Returns a
  * human-readable reason when a token cannot legitimately populate `plane`, or
- * null when the pairing is fine. Unprefixed legacy tokens are not rejected —
- * they predate the scheme and the API itself will 401 them.
+ * null when the pairing is fine. Legacy unprefixed tokens are no longer valid
+ * upstream and are refused here rather than being allowed across planes.
  */
 export function tokenPlaneMismatch(token: string, plane: SessionMode): string | null {
-  const expected: Partial<Record<SessionMode, string>> = { regular: "PVP_", pve: "PVE_" };
+  const expected: Partial<Record<SessionMode, string>> = {
+    regular: "PVP_",
+    pve: "PVE_",
+    "pvp-season": "SZN_",
+  };
   const want = expected[plane];
   if (!want) return `no TarkovTracker token type exists for the '${plane}' plane`;
-  const other = Object.entries(expected).find(([p, prefix]) => p !== plane && token.startsWith(prefix));
-  if (other) return `token is a ${other[1]}token but the active profile is on the '${plane}' plane`;
-  return null;
+  if (token.startsWith(want)) return null;
+  const actual = Object.values(expected).find((prefix) => token.startsWith(prefix));
+  return actual
+    ? `token is a ${actual}token but the active profile is on the '${plane}' plane`
+    : `the '${plane}' profile requires a ${want}TarkovTracker token`;
 }
 
 export interface TarkovTrackerSyncResult {
@@ -97,7 +104,6 @@ export interface TarkovTrackerSyncResult {
     | "quota-exhausted"
     | "unauthorized"
     | "unreachable"
-    | "planning-parked"
     | "token-plane-mismatch"
     | "regression-quarantined";
   error?: string;
@@ -188,6 +194,10 @@ export interface RuntimeOptions {
   telemetryIntervalMs?: number;
   /** Override the telemetry idle-stop delay (ms). Absent → 30000. */
   telemetryIdleTimeoutMs?: number;
+  /** Whether the dedicated mTLS ingest listener has complete certificate configuration. */
+  experimentIngestConfigured?: boolean;
+  /** Enable the one-second ZOE experiment observer (defaults to ingest readiness). */
+  experimentObserverEnabled?: boolean;
 }
 
 export class ServiceRuntime {
@@ -197,6 +207,9 @@ export class ServiceRuntime {
   readonly metrics = new Metrics();
   readonly hub: WsHub;
   readonly planner: PlanPipeline;
+  readonly experimentStore: TelemetryExperimentStore;
+  readonly experimentIngestConfigured: boolean;
+  readonly zoeObserver: ZoeObserver;
   /** M9 capability-first connector registry (EFT config / Wootility / manual-capture). */
   readonly connectors: ConnectorRegistry;
   /**
@@ -240,6 +253,10 @@ export class ServiceRuntime {
   private pullWatcher: LogWatcher | null = null;
   /** ISO timestamp of the last on-demand sync (for the UI's "last synced" readout). */
   lastSyncAt: string | null = null;
+  lastSyncDurationMs: number | null = null;
+  lastSyncSummary: PumpSummary | null = null;
+  private processCpuUsage = process.cpuUsage();
+  private processCpuAt = process.hrtime.bigint();
   private unbindPatch: (() => void) | null = null;
   private unbindLedgerCapture: (() => void) | null = null;
   private activePlanSnapshot: { sid: string | null; snapshot: RaidPlanSnapshot } | null = null;
@@ -257,6 +274,12 @@ export class ServiceRuntime {
     this.profilesDir = join(opts.dataDir, "profiles");
     this.config = opts.config ?? loadConfig(opts.dataDir);
     this.memoryDb = opts.memoryDb ?? false;
+    this.experimentIngestConfigured = opts.experimentIngestConfigured ?? false;
+    this.experimentStore = new TelemetryExperimentStore(
+      this.memoryDb ? ":memory:" : join(opts.dataDir, "telemetry", "experiment.sqlite"),
+    );
+    this.zoeObserver = new ZoeObserver(this.experimentStore);
+    if (opts.experimentObserverEnabled ?? this.experimentIngestConfigured) this.zoeObserver.start();
     this.loadWorldFn = opts.loadWorldFn ?? ((mode) => loadWorld(mode));
     this.loadMarketFn = opts.loadMarketFn ?? ((mode) => loadMarket(mode));
     this.detectGameVersionFn = opts.detectGameVersionFn ?? detectGameVersion;
@@ -278,14 +301,13 @@ export class ServiceRuntime {
     // quota restore seeds each source's ledger from the persisted `source_quota`.
     this.store = openProfile(this.config.activeProfile, this.storeOpts());
     this.connectors = opts.connectors ?? buildConnectorRegistry();
+    const trackerToken = this.trackerToken();
     this.sources =
       opts.sources ??
       buildSourceRegistry({
         fetchImpl: this.fetchImpl,
         quotaSeeds: sourceQuotaSeeds(this.store),
-        ...(this.config.tarkovTrackerToken !== undefined
-          ? { token: this.config.tarkovTrackerToken }
-          : {}),
+        ...(trackerToken !== undefined ? { token: trackerToken } : {}),
       });
     if (opts.story !== undefined) this.storyCache = opts.story;
 
@@ -329,10 +351,11 @@ export class ServiceRuntime {
    * read feed authenticates with the new token.
    */
   rebuildSources(): void {
+    const token = this.trackerToken();
     this.sources = buildSourceRegistry({
       fetchImpl: this.fetchImpl,
       quotaSeeds: sourceQuotaSeeds(this.store),
-      ...(this.config.tarkovTrackerToken !== undefined ? { token: this.config.tarkovTrackerToken } : {}),
+      ...(token !== undefined ? { token } : {}),
     });
   }
 
@@ -345,10 +368,7 @@ export class ServiceRuntime {
   restartTrackerSync(): void {
     this.trackerScheduler?.stop();
     this.trackerScheduler = null;
-    // TarkovTracker tokens are per-mode (PVP_/PVE_); a capture-only seasonal
-    // profile has no matching token type wired yet — never sync into it.
-    if (this.planningParked) return;
-    if (!this.config.tarkovTrackerToken || this.trackerSyncIntervalMs <= 0) return;
+    if (!this.trackerToken() || this.trackerSyncIntervalMs <= 0) return;
     this.trackerScheduler = new TrackerSyncScheduler({
       intervalMs: this.trackerSyncIntervalMs,
       syncOnStart: this.trackerSyncOnStart,
@@ -381,15 +401,12 @@ export class ServiceRuntime {
     } = {},
   ): Promise<TarkovTrackerSyncResult> {
     this.lastProgressAttemptAt = new Date().toISOString();
-    if (!this.config.tarkovTrackerToken) return { ok: false, reason: "no-token" };
-    // Capture-only planes have no upstream progression source: importing here
-    // would write the account's regular/PvE progression onto a different
-    // character. Gate the SINGLE sync path, not just the scheduler.
-    if (this.planningParked) return { ok: false, reason: "planning-parked" };
-    // TarkovTracker tokens are per-mode (`PVP_` / `PVE_`). One token must never
+    const token = this.trackerToken();
+    if (!token) return { ok: false, reason: "no-token" };
+    // TarkovTracker tokens are per-mode (`PVP_` / `PVE_` / `SZN_`). One token must never
     // be applied to a profile on the other plane — that is the same merge bug
     // in a different direction.
-    const mismatch = tokenPlaneMismatch(this.config.tarkovTrackerToken, this.plane);
+    const mismatch = tokenPlaneMismatch(token, this.plane);
     if (mismatch) return { ok: false, reason: "token-plane-mismatch", error: mismatch };
     const source = this.sources.get("tarkovtracker");
     if (!source) return { ok: false, reason: "no-source" };
@@ -542,6 +559,7 @@ export class ServiceRuntime {
     /** a backward-moving read held back pending explicit apply/reject */
     pendingRegression: ProgressReconciliation | null;
     snapshots: { id: number; ts: string; reason: string }[];
+    upstreamTasks: { total: number; completed: number } | null;
   } {
     if (this.pendingRegression === null) {
       const held = this.store.getMeta("pendingProgressRegression");
@@ -564,7 +582,7 @@ export class ServiceRuntime {
       }
     }
     return {
-      configured: Boolean(this.config.tarkovTrackerToken),
+      configured: Boolean(this.trackerToken()),
       schedulerRunning: this.trackerSyncRunning(),
       syncMinutes: this.trackerSyncIntervalMs / 60_000,
       lastAttemptAt: this.lastProgressAttemptAt,
@@ -572,7 +590,44 @@ export class ServiceRuntime {
       reconciliation: this.lastReconciliation,
       pendingRegression: this.pendingRegression,
       snapshots: this.store.listProgressSnapshots(5),
+      upstreamTasks: this.trackerTaskSummary(),
     };
+  }
+
+  /** Token selected for the active plane, with a safe fallback for legacy config. */
+  trackerToken(): string | undefined {
+    const scoped = this.plane === "unknown" ? undefined : this.config.tarkovTrackerTokens?.[this.plane];
+    if (scoped) return scoped;
+    const legacy = this.config.tarkovTrackerToken;
+    return legacy && tokenPlaneMismatch(legacy, this.plane) === null ? legacy : undefined;
+  }
+
+  setTrackerToken(token: string): void {
+    if (this.plane === "unknown") return;
+    this.config.tarkovTrackerTokens = { ...this.config.tarkovTrackerTokens, [this.plane]: token };
+    if (this.config.tarkovTrackerToken && tokenPlaneMismatch(this.config.tarkovTrackerToken, "regular") === null) {
+      this.config.tarkovTrackerTokens.regular ??= this.config.tarkovTrackerToken;
+    }
+  }
+
+  private trackerTaskSummary(): { total: number; completed: number } | null {
+    const rawInvalid = this.store.getMeta("trackerInvalidTasks");
+    if (rawInvalid === null) return null;
+    try {
+      JSON.parse(rawInvalid);
+      const gameEdition = Number(this.store.getMeta("gameEdition"));
+      const world = this.world();
+      return trackerTaskSummary({
+        graph: world.graph,
+        states: this.store.getTasks(),
+        faction: this.store.faction,
+        gameEdition: Number.isFinite(gameEdition) ? gameEdition : undefined,
+        prestige: this.store.prestige,
+        editions: world.editions,
+      });
+    } catch {
+      return null;
+    }
   }
 
   /** Discard a quarantined backward-moving read without applying it. */
@@ -608,20 +663,19 @@ export class ServiceRuntime {
     );
   }
 
-  /** The active profile's session plane (may be a capture-only plane). */
+  /** The active profile's isolated session plane. */
   get plane(): SessionMode {
     return this.activeProfile().gameMode;
   }
 
-  /** Capture-only planes have no world-data snapshot — planning routes are parked (SPEC #11). */
+  /** Unknown future planes fail closed; every known plane has an isolated world. */
   get planningParked(): boolean {
     return !isGameMode(this.plane);
   }
 
   get gameMode(): GameMode {
     const plane = this.plane;
-    // capture-only planes fall back to regular ONLY for world/market lookups
-    // that never run while planning is parked
+    // Unknown planes remain parked; regular is only a defensive display fallback.
     return isGameMode(plane) ? plane : "regular";
   }
 
@@ -644,15 +698,9 @@ export class ServiceRuntime {
     return market;
   }
 
-  /** Curated story dataset (null when data/story/story.json is absent). */
+  /** Reconciled story dataset, unless a test/runtime override was supplied. */
   story(): StoryDataset | null {
-    if (this.storyCache === undefined) {
-      const file = join(storyDir(), "story.json");
-      this.storyCache = existsSync(file)
-        ? parseStoryDataset(JSON.parse(readFileSync(file, "utf8")))
-        : null;
-    }
-    return this.storyCache;
+    return this.storyCache !== undefined ? this.storyCache : this.world().story;
   }
 
   snapshotVersion(): string {
@@ -709,22 +757,70 @@ export class ServiceRuntime {
    * repeated syncs only ingest what's new since the last one.
    */
   syncOnce(): PumpSummary {
+    const startedAt = process.hrtime.bigint();
+    let summary: PumpSummary;
     if (this.logWatcher) {
-      const summary = this.logWatcher.pumpOnce();
-      this.lastSyncAt = new Date().toISOString();
-      return summary;
+      summary = this.logWatcher.pumpOnce();
+    } else {
+      if (!this.pullWatcher) {
+        const logsDir = this.logsDir();
+        this.pullWatcher = new LogWatcher({
+          store: this.store,
+          snapshotVersion: this.snapshotVersion(),
+          ...(logsDir ? { logsDir } : {}),
+        });
+      }
+      summary = this.pullWatcher.pumpOnce();
     }
-    if (!this.pullWatcher) {
-      const logsDir = this.logsDir();
-      this.pullWatcher = new LogWatcher({
-        store: this.store,
-        snapshotVersion: this.snapshotVersion(),
-        ...(logsDir ? { logsDir } : {}),
-      });
-    }
-    const summary = this.pullWatcher.pumpOnce();
     this.lastSyncAt = new Date().toISOString();
+    this.lastSyncDurationMs = Number((process.hrtime.bigint() - startedAt) / 1_000_000n);
+    this.lastSyncSummary = summary;
     return summary;
+  }
+
+  runtimeDiagnostics() {
+    const now = process.hrtime.bigint();
+    const elapsedMicros = Number(now - this.processCpuAt) / 1_000;
+    const usage = process.cpuUsage(this.processCpuUsage);
+    this.processCpuAt = now;
+    this.processCpuUsage = process.cpuUsage();
+    const memory = process.memoryUsage();
+    return {
+      service: {
+        pid: process.pid,
+        uptimeSec: Math.round(process.uptime()),
+        cpuPct: elapsedMicros > 0 ? Number((((usage.user + usage.system) / elapsedMicros) * 100).toFixed(2)) : 0,
+        rssMiB: Number((memory.rss / 1024 / 1024).toFixed(1)),
+        heapUsedMiB: Number((memory.heapUsed / 1024 / 1024).toFixed(1)),
+      },
+      telemetry: {
+        running: this.telemetry.running,
+        subscribers: this.telemetry.subscriberCount,
+        intervalMs: this.telemetry.intervalMs,
+        bufferedSamples: this.telemetry.size,
+        demandGated: true,
+      },
+      logSync: {
+        mode: this.watch ? "continuous" as const : "on-demand" as const,
+        configuredPath: this.logsDir(),
+        pollIntervalMs: this.watch ? 1000 : null,
+        lastSyncAt: this.lastSyncAt,
+        lastDurationMs: this.lastSyncDurationMs,
+        lastResult: this.lastSyncSummary,
+      },
+      boundaries: {
+        scansRecordingShare: false,
+        importsPresentMonOnDemand: true,
+      },
+      experiment: {
+        ingestConfigured: this.experimentIngestConfigured,
+        transport: "outbound-HERO-to-ZOE-mTLS" as const,
+        port: 7443,
+        zoeObserverRunning: this.zoeObserver.running,
+        zoeObserverLastError: this.zoeObserver.lastError,
+        ...this.experimentStore.status(),
+      },
+    };
   }
 
   // -- patch sentinel (M8.2) ---------------------------------------------------
@@ -816,7 +912,6 @@ export class ServiceRuntime {
     this.hub.bindStore(this.store);
     this.metrics.attachStore(this.store); // flushes to the previous store first
     previous.close();
-    // capture-only planes coerce to the regular world here; planning routes are parked for them
     this.planner.retarget(this.world(), this.store);
     this.bindLedgerCapture();
     this.bindPatchSentinel();
@@ -833,6 +928,7 @@ export class ServiceRuntime {
   async close(): Promise<void> {
     await this.stopWatchers();
     this.telemetry.stop();
+    this.zoeObserver.stop();
     this.trackerScheduler?.stop();
     this.trackerScheduler = null;
     this.planner.stop();
@@ -843,6 +939,7 @@ export class ServiceRuntime {
     this.unbindPatch = null;
     this.metrics.stop();
     this.store.close();
+    this.experimentStore.close();
   }
 }
 

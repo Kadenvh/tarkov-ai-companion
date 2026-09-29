@@ -185,15 +185,14 @@ export interface TarkovTrackerApplyCounts {
 }
 
 /**
- * Thrown when a progression import targets a profile whose session plane has
- * no upstream progression source (a capture-only plane such as KORD seasonal).
+ * Thrown when a progression import targets an unknown session plane.
  */
 export class UnsupportedPlaneImportError extends Error {
   constructor(
     readonly profileKey: string,
     readonly plane: SessionMode,
   ) {
-    super(`profile ${profileKey} is on the capture-only '${plane}' plane — progression import is not supported`);
+    super(`profile ${profileKey} is on the unknown '${plane}' plane — progression import is not supported`);
     this.name = "UnsupportedPlaneImportError";
   }
 }
@@ -329,7 +328,7 @@ export class ProfileStore {
 
   /**
    * The session plane this profile ingests (CONTRACTS §1.1): `regular`/`pve`
-   * are full planning planes; `pvp-season` is the KORD capture-only plane.
+   * and `pvp-season` are isolated planning planes.
    * Log windows on any OTHER plane are quarantined by the watcher/backfill.
    */
   get sessionPlane(): SessionMode {
@@ -338,7 +337,7 @@ export class ProfileStore {
     return planeForProfileKey(this.profileKey);
   }
 
-  /** World-data mode. Capture-only planes have no world data — planning is parked there; `regular` is only a display fallback. */
+  /** World-data mode. Unknown planes remain parked; `regular` is only a display fallback. */
   get gameMode(): GameMode {
     const plane = this.sessionPlane;
     return isGameMode(plane) ? plane : "regular";
@@ -411,6 +410,44 @@ export class ProfileStore {
       .run(JSON.stringify(preparation));
   }
 
+  getStoryProgress<T = unknown>(): T | null {
+    return this.metaJson<T>("storyProgress");
+  }
+
+  setStoryProgress(progress: unknown, reason = "manual-update"): void {
+    const next = JSON.stringify(progress);
+    const current = this.getMeta("storyProgress");
+    if (current === next) return;
+    const snapshot = current ?? JSON.stringify({ stages: {}, decisions: {} });
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db.prepare(
+        "INSERT INTO story_progress_history (ts, reason, progress) VALUES (?, ?, ?)",
+      ).run(nowIso(), reason, snapshot);
+      this.db.prepare(
+        "INSERT INTO meta (key, value) VALUES ('storyProgress', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).run(next);
+      this.db.prepare(
+        `DELETE FROM story_progress_history WHERE id NOT IN (
+          SELECT id FROM story_progress_history ORDER BY id DESC LIMIT 200
+        )`,
+      ).run();
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+    this.changed("story");
+  }
+
+  listStoryProgressHistory<T = unknown>(limit = 20): Array<{ id: number; ts: string; reason: string; progress: T }> {
+    const safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)));
+    const rows = this.db.prepare(
+      "SELECT id, ts, reason, progress FROM story_progress_history ORDER BY id DESC LIMIT ?",
+    ).all(safeLimit) as Array<{ id: number; ts: string; reason: string; progress: string }>;
+    return rows.map((row) => ({ ...row, progress: JSON.parse(row.progress) as T }));
+  }
+
   getLogCursor<T = unknown>(): T | null {
     return this.metaJson<T>("lastLogCursor");
   }
@@ -438,6 +475,19 @@ export class ProfileStore {
       ts: string | null;
     }[];
     return rows.map((r) => ({ taskId: r.task_id, complete: !!r.complete, failed: !!r.failed, ts: r.ts }));
+  }
+
+  /** Task starts observed directly in EFT logs, excluding no longer-active tasks. */
+  getStartedTaskIds(): string[] {
+    return (this.db
+      .prepare(
+        `SELECT DISTINCT q.task_id AS taskId
+         FROM quest_events q
+         LEFT JOIN task_state s ON s.task_id = q.task_id
+         WHERE q.status = 'started' AND COALESCE(s.complete, 0) = 0 AND COALESCE(s.failed, 0) = 0
+         ORDER BY q.task_id`,
+      )
+      .all() as { taskId: string }[]).map((row) => row.taskId);
   }
 
   setTaskState(
@@ -695,12 +745,9 @@ export class ProfileStore {
    * display name) are kept in meta so `exportTarkovTracker()` round-trips.
    */
   importTarkovTracker(progressJson: unknown): TarkovTrackerImportResult {
-    // Hard invariant (CONTRACTS §1.1): TarkovTracker projects `regular`/`pve`
-    // progression only. A capture-only plane (KORD seasonal) has no upstream
-    // progression source, so importing here would write ANOTHER character's
-    // progression onto this profile — the exact merge the seasonal decision
-    // forbids. Refuse at the data layer so no caller can bypass it.
-    if (!isGameMode(this.sessionPlane)) {
+    // Unknown/future modes fail closed. Known planes are protected by the
+    // mode-specific token check in the service before this mapper is reached.
+    if (this.sessionPlane === "unknown") {
       throw new UnsupportedPlaneImportError(this.profileKey, this.sessionPlane);
     }
     const wrapped = progressJson as { data?: unknown } | null;
@@ -782,6 +829,16 @@ export class ProfileStore {
 
     let metaChanged = this.setMetaIfChanged("trackerHideoutModules", JSON.stringify(progress.hideoutModulesProgress), "import");
     metaChanged = this.setMetaIfChanged("trackerHideoutParts", JSON.stringify(progress.hideoutPartsProgress), "import") || metaChanged;
+    const validTasks = progress.tasksProgress.filter((task) => !task.invalid);
+    metaChanged = this.setMetaIfChanged(
+      "trackerInvalidTasks",
+      JSON.stringify(progress.tasksProgress.filter((task) => task.invalid).map((task) => task.id).sort()),
+      "import",
+    ) || metaChanged;
+    metaChanged = this.setMetaIfChanged("trackerTaskSummary", JSON.stringify({
+      total: validTasks.length,
+      completed: validTasks.filter((task) => task.complete).length,
+    }), "import") || metaChanged;
     if (progress.gameEdition !== undefined)
       metaChanged = this.setMetaIfChanged("gameEdition", String(progress.gameEdition), "import") || metaChanged;
     if (progress.displayName !== undefined)

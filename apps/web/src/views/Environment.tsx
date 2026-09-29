@@ -13,7 +13,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useApp } from "../store";
 import { ApiError } from "../api/client";
 import { readAttribution, readAudit, readPerfRows, readSettingsDiffs } from "../lib/normalize";
-import { adsMatchCopy, sortFindings } from "../lib/audit";
+import { sortFindings } from "../lib/audit";
+import { estimateTarkovSensitivity } from "../lib/sensitivity";
 import { analyzeBottleneck, type BottleneckReading } from "../lib/bottleneck";
 import { analyzeThermals, type ThermalReading } from "../lib/thermals";
 import { mapDisplayName } from "../lib/maps";
@@ -28,6 +29,7 @@ import {
   type TimeSeriesMetric,
 } from "../components/charts";
 import { Badge, Empty } from "../components/common";
+import { SensitivityCalibrationLab } from "../components/SensitivityCalibrationLab";
 import type {
   AmmoEntry,
   AmmoResponse,
@@ -35,9 +37,12 @@ import type {
   AttributionResponse,
   AuditResult,
   EnvironmentSettingsResponse,
+  ExperimentReadinessResponse,
+  ExperimentSetup,
   HardwareResponse,
   NvidiaReportResponse,
   PerfResponse,
+  RuntimeDiagnosticsResponse,
   SettingDiff,
   TelemetrySample,
 } from "../api/types";
@@ -137,7 +142,16 @@ function ThermalCard({ reading }: { reading: ThermalReading }): ReactNode {
 }
 
 function LiveTab(): ReactNode {
-  const { telemetry, telemetryLoaded } = useApp();
+  const { api, telemetry, telemetryLoaded } = useApp();
+
+  useEffect(() => {
+    const keepTelemetryActive = (): void => {
+      void api.get<Record<string, unknown>>("/api/telemetry/history", { minutes: 10 }).catch(() => undefined);
+    };
+    keepTelemetryActive();
+    const timer = window.setInterval(keepTelemetryActive, 20_000);
+    return () => window.clearInterval(timer);
+  }, [api]);
 
   const times = useMemo(() => telemetry.map((s) => s.ts), [telemetry]);
   const bottleneck = useMemo(() => analyzeBottleneck(telemetry), [telemetry]);
@@ -297,12 +311,128 @@ function LiveTab(): ReactNode {
 
 // ---------------------------------------------------------------- Perf tab
 
+const EMPTY_EXPERIMENT_SETUP: Omit<ExperimentSetup, "updated_at"> = {
+  baseline_gate: "UPDATES_IN_PROGRESS",
+  hero: {
+    bios_version: null,
+    nic_driver_version: null,
+    gamefirst_mode: "UNKNOWN",
+    gamefirst_profile: null,
+    gamefirst_policy_hash: null,
+    gamefirst_router_boost: null,
+    gamefirst_observer_qualified: null,
+  },
+  selected_regions: [],
+  zoe_mode: "COMPANION",
+  notes: "",
+};
+
+function ExperimentSetupCard({
+  experiment,
+  onSaved,
+}: {
+  experiment: ExperimentReadinessResponse | null;
+  onSaved: (value: ExperimentReadinessResponse) => void;
+}): ReactNode {
+  const { api, pushToast } = useApp();
+  const [draft, setDraft] = useState<Omit<ExperimentSetup, "updated_at">>(EMPTY_EXPERIMENT_SETUP);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (experiment?.setup) {
+      const { updated_at: _updatedAt, ...setup } = experiment.setup;
+      setDraft(setup);
+    }
+  }, [experiment?.setup]);
+
+  const setHero = (patch: Partial<ExperimentSetup["hero"]>): void => {
+    setDraft((current) => ({ ...current, hero: { ...current.hero, ...patch } }));
+  };
+
+  const save = async (): Promise<void> => {
+    setSaving(true);
+    try {
+      const result = await api.put<ExperimentReadinessResponse>("/api/environment/experiment/setup", draft);
+      onSaved(result);
+      pushToast("info", "Experiment handoff state saved on ZOE.", "Experiment setup");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="card">
+      <div className="scav-head">
+        <h3 style={{ margin: 0 }}>HERO experiment qualification</h3>
+        <Badge kind={experiment?.baselineReady ? "live" : "warn"}>
+          {experiment?.baselineReady ? "BASELINE READY" : "BLOCKED"}
+        </Badge>
+      </div>
+      <p className="sub">
+        This records the ZOE↔HERO handoff only. It never changes HERO firmware, drivers, GameFirst, or router settings.
+      </p>
+      {experiment?.blockers.length ? (
+        <ul className="objective-list">
+          {experiment.blockers.map((blocker) => <li key={blocker}><span className="tick">!</span><span>{blocker}</span></li>)}
+        </ul>
+      ) : null}
+      <div className="controls-row">
+        <label>
+          Baseline gate{" "}
+          <select value={draft.baseline_gate} onChange={(e) => setDraft((d) => ({ ...d, baseline_gate: e.target.value as ExperimentSetup["baseline_gate"] }))}>
+            <option value="UPDATES_IN_PROGRESS">Updates in progress</option>
+            <option value="UPDATED_VERIFIED">Updated + verified</option>
+            <option value="DEFERRED_FROZEN">Deferred + frozen</option>
+          </select>
+        </label>
+        <label>
+          GameFirst{" "}
+          <select value={draft.hero.gamefirst_mode} onChange={(e) => setHero({ gamefirst_mode: e.target.value as ExperimentSetup["hero"]["gamefirst_mode"] })}>
+            <option value="UNKNOWN">Unknown</option>
+            <option value="DORMANT">Dormant</option>
+            <option value="OBSERVE_ONLY">Observe only</option>
+            <option value="MANAGED">Managed treatment</option>
+          </select>
+        </label>
+        <label>
+          BIOS version{" "}
+          <input value={draft.hero.bios_version ?? ""} placeholder="exact installed version" onChange={(e) => setHero({ bios_version: e.target.value || null })} />
+        </label>
+        <label>
+          NIC driver{" "}
+          <input value={draft.hero.nic_driver_version ?? ""} placeholder="exact installed version" onChange={(e) => setHero({ nic_driver_version: e.target.value || null })} />
+        </label>
+      </div>
+      {draft.hero.gamefirst_mode === "OBSERVE_ONLY" ? (
+        <label className="sub">
+          <input type="checkbox" checked={draft.hero.gamefirst_observer_qualified === true} onChange={(e) => setHero({ gamefirst_observer_qualified: e.target.checked })} />{" "}
+          GameFirst observer passed A/A qualification
+        </label>
+      ) : null}
+      <div className="controls-row" style={{ marginTop: 10 }}>
+        <label style={{ flex: 1 }}>
+          Handoff notes{" "}
+          <input style={{ minWidth: 320 }} value={draft.notes} placeholder="What changed on HERO?" onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} />
+        </label>
+        <button className="btn primary" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Record state"}</button>
+      </div>
+      {experiment?.setup ? <p className="sub">Last recorded: {new Date(experiment.setup.updated_at).toLocaleString()}</p> : null}
+    </div>
+  );
+}
+
 function PerfTab({
   perf,
   attribution,
+  runtime,
+  experiment,
+  onExperimentSaved,
 }: {
   perf: ReturnType<typeof readPerfRows>;
   attribution: ReturnType<typeof readAttribution> | null;
+  runtime: RuntimeDiagnosticsResponse | null;
+  experiment: ExperimentReadinessResponse | null;
+  onExperimentSaved: (value: ExperimentReadinessResponse) => void;
 }): ReactNode {
   const namedPerf = perf.filter((r) => r.map);
   const [selMap, setSelMap] = useState<string>("");
@@ -321,6 +451,31 @@ function PerfTab({
 
   return (
     <>
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Companion overhead</h3>
+        {!runtime ? <Empty>Runtime diagnostics unavailable.</Empty> : <>
+          <div className="tile-grid">
+            <StatTile label="Service CPU" value={runtime.service.cpuPct.toFixed(2)} unit="%" sub={`PID ${runtime.service.pid}`} />
+            <StatTile label="Service memory" value={runtime.service.rssMiB.toFixed(1)} unit="MiB" sub={`${runtime.service.heapUsedMiB.toFixed(1)} MiB JS heap`} />
+            <StatTile label="Log access" value={runtime.logSync.mode === "on-demand" ? "On demand" : "Continuous"} sub={runtime.logSync.mode === "on-demand" ? "No background SMB polling" : `${runtime.logSync.pollIntervalMs} ms polling`} />
+            <StatTile label="Telemetry" value={runtime.telemetry.running ? "Sampling" : "Idle"} sub={`${runtime.telemetry.subscribers} subscriber(s) · ${runtime.telemetry.intervalMs} ms`} />
+          </div>
+          <p className="sub">
+            EFT logs: <code>{runtime.logSync.configuredPath ?? "not configured"}</code>. Last pull: {runtime.logSync.lastSyncAt ? `${runtime.logSync.lastDurationMs ?? "?"} ms, ${runtime.logSync.lastResult?.parsedEvents ?? 0} parsed events` : "not run this service session"}.
+            {runtime.boundaries.scansRecordingShare ? " Recording-share scanning is active." : " The Companion does not scan or mirror the OBS recording share."}
+          </p>
+          <div className="tile-grid">
+            <StatTile label="HERO pairing" value={runtime.experiment.ingestConfigured ? "mTLS ready" : "Not paired"} sub={runtime.experiment.ingestConfigured ? `Dedicated port ${runtime.experiment.port}` : "No listener is opened without all certificate inputs"} />
+            <StatTile label="Dual-PC records" value={String(runtime.experiment.records)} sub={`${runtime.experiment.batches} durable batch(es) · ${runtime.experiment.hosts} host(s)`} />
+            <StatTile label="ZOE observer" value={runtime.experiment.zoeObserverRunning ? "1 Hz active" : "Idle"} sub={runtime.experiment.zoeObserverLastError ?? "Enabled with paired experiment ingest"} />
+          </div>
+          <p className="sub">
+            HERO telemetry is outbound-only. ZOE does not poll HERO through SMB, WMI, PowerShell remoting, or remote performance counters.
+            {runtime.experiment.latest ? ` Last durable batch ended at sequence ${runtime.experiment.latest.seq_end}.` : " No HERO telemetry has been accepted yet."}
+          </p>
+        </>}
+      </div>
+      <ExperimentSetupCard experiment={experiment} onSaved={onExperimentSaved} />
       {namedPerf.length === 0 ? (
         <Empty>
           No frame telemetry yet. Run PresentMon during a session and the service ingests the CSV —
@@ -569,49 +724,56 @@ function AuditPanel({
   );
 }
 
-/** ADS 1:1 (true-aim) sensitivity helper. */
+const decimal = (value: number, places = 3): string => value.toFixed(places).replace(/0+$/, "").replace(/\.$/, "");
+
+/** Tarkov sensitivity models with their assumptions kept visible. */
 function SensitivityPanel({ audit }: { audit: AuditResult | null }): ReactNode {
   const s = audit?.sensitivity;
-  const copy = s ? adsMatchCopy(s) : null;
+  const [hipfire, setHipfire] = useState(s?.hipfire ?? 0.192);
+  const [verticalFov, setVerticalFov] = useState(s?.baseFov ?? 67);
+  const [width, setWidth] = useState(2560);
+  const [height, setHeight] = useState(1440);
+  const estimate = useMemo(
+    () => estimateTarkovSensitivity({ hipfire, verticalFov, width, height }),
+    [height, hipfire, verticalFov, width],
+  );
+
+  useEffect(() => {
+    if (s?.hipfire !== undefined) setHipfire(s.hipfire);
+    if (s?.baseFov !== undefined) setVerticalFov(s.baseFov);
+  }, [s?.baseFov, s?.hipfire]);
+
   return (
     <div className="card">
-      <h3 style={{ marginTop: 0 }}>ADS 1:1 sensitivity</h3>
+      <h3 style={{ marginTop: 0 }}>Tarkov aim &amp; ADS converter</h3>
       <p className="sub">
-        The community <strong>&quot;1:1 / true aim&quot;</strong> rule-of-thumb: set your ADS coefficient
-        to <code>hipfire × √2 (≈1.42)</code> so a hipfire flick and an aimed turn cover the same mouse
-        distance. This is <strong>not authoritatively sourced</strong>, is <em>patch-dependent</em>{" "}
-        (BSG has changed ADS scaling across wipes), and is best verified in-game with a 360° test.
+        Compares the old measured 1.42 ratio with an FOV-based model. Neither is called
+        &quot;true aim&quot;: Tarkov optics and equipment can change the result.
       </p>
-      {!s || s.hipfire === undefined || s.ads === undefined ? (
-        <Empty>
-          Needs Control.ini (<code>MouseSensitivity</code> + <code>MouseAimingSensitivity</code>) — not
-          found or unreadable.
-        </Empty>
-      ) : (
+      <div className="sensitivity-inputs">
+        <label>Hipfire<input type="number" min="0.001" step="0.001" value={hipfire} onChange={(e) => setHipfire(Number(e.target.value))} /></label>
+        <label>Vertical FOV<input type="number" min="16" max="179" step="1" value={verticalFov} onChange={(e) => setVerticalFov(Number(e.target.value))} /></label>
+        <label>Width<input type="number" min="1" step="1" value={width} onChange={(e) => setWidth(Number(e.target.value))} /></label>
+        <label>Height<input type="number" min="1" step="1" value={height} onChange={(e) => setHeight(Number(e.target.value))} /></label>
+      </div>
+      {!estimate ? <Empty>Enter positive sensitivity, resolution, and an FOV above 15.</Empty> : (
         <>
-          <div className="kv">
-            <span className="k">Hipfire</span>
-            <span>{s.hipfire}</span>
-            <span className="k">ADS (current)</span>
-            <span>{s.ads}</span>
-            <span className="k">1:1 target</span>
-            <span>{s.oneToOneTarget !== undefined ? Math.round(s.oneToOneTarget * 1000) / 1000 : "—"}</span>
-            {s.ratio !== undefined ? (
-              <>
-                <span className="k">Ratio</span>
-                <span>{Math.round(s.ratio * 100) / 100}×</span>
-              </>
-            ) : null}
-            {s.optic !== undefined ? (
-              <>
-                <span className="k">Optic</span>
-                <span>{s.optic}</span>
-              </>
-            ) : null}
+          <div className="sensitivity-results">
+            <div><span>Current config</span><strong>{s?.ads ?? "—"} ADS · {s?.optic ?? "—"} optic</strong></div>
+            <div><span>Aspect / hip view</span><strong>{decimal(estimate.aspectRatio, 4)} · {decimal(verticalFov, 1)}°v / {decimal(estimate.hipHorizontalFov, 1)}°h</strong></div>
+            <div><span>Estimated ADS view</span><strong>{decimal(estimate.adsVerticalFov, 1)}°v / {decimal(estimate.adsHorizontalFov, 1)}°h</strong><small>Assumes base FOV − 15; not valid for PiP scope cameras.</small></div>
+            <div><span>Legacy 2019 distance test</span><strong>{decimal(estimate.legacyAdsEstimate)} ADS · 1.42×</strong><small>Low-confidence historical estimate, not √2 or a universal constant.</small></div>
+            <div><span>Inverse FOV projection model</span><strong>{decimal(estimate.inverseProjectionEstimate)} ADS · {decimal(estimate.inverseProjectionRatio)}×</strong><small>Only if Tarkov applies the estimated tangent-based ADS slowdown.</small></div>
+            <div><span>0% center projection scale</span><strong>{decimal(estimate.centerProjectionScale)}×</strong><small>Mathematical view-speed scale, not directly a proven Tarkov slider value.</small></div>
           </div>
-          {copy ? (
-            <p className={`ads-readout ${copy.matched ? "ok" : "warn"}`}>{copy.text}</p>
-          ) : null}
+          <SensitivityCalibrationLab
+            hipfire={hipfire}
+            ads={s?.ads}
+            optic={s?.optic}
+            verticalFov={verticalFov}
+            width={width}
+            height={height}
+          />
         </>
       )}
     </div>
@@ -956,6 +1118,8 @@ export function EnvironmentView(): ReactNode {
   const [perf, setPerf] = useState<ReturnType<typeof readPerfRows>>([]);
   const [attribution, setAttribution] = useState<ReturnType<typeof readAttribution> | null>(null);
   const [hardware, setHardware] = useState<HardwareResponse | null>(null);
+  const [runtime, setRuntime] = useState<RuntimeDiagnosticsResponse | null>(null);
+  const [experiment, setExperiment] = useState<ExperimentReadinessResponse | null>(null);
 
   useEffect(() => {
     void loadSettings();
@@ -977,6 +1141,17 @@ export function EnvironmentView(): ReactNode {
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
+
+  useEffect(() => {
+    if (tab !== "perf") return;
+    const refreshRuntime = (): void => {
+      void api.get<RuntimeDiagnosticsResponse>("/api/environment/runtime").then(setRuntime).catch(() => undefined);
+      void api.get<ExperimentReadinessResponse>("/api/environment/experiment").then(setExperiment).catch(() => undefined);
+    };
+    refreshRuntime();
+    const timer = window.setInterval(refreshRuntime, 5_000);
+    return () => window.clearInterval(timer);
+  }, [api, tab]);
 
   // ---------- ammo lookup ----------
   const [caliber, setCaliber] = useState("");
@@ -1031,7 +1206,7 @@ export function EnvironmentView(): ReactNode {
       </div>
 
       {tab === "live" ? <LiveTab /> : null}
-      {tab === "perf" ? <PerfTab perf={perf} attribution={attribution} /> : null}
+      {tab === "perf" ? <PerfTab perf={perf} attribution={attribution} runtime={runtime} experiment={experiment} onExperimentSaved={setExperiment} /> : null}
       {tab === "settings" ? (
         <SettingsTab
           audit={audit}

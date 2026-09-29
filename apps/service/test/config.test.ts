@@ -7,6 +7,7 @@ import {
   loadConfig,
   resolveAgentUrl,
   resolveNetwork,
+  resolveTelemetryConfig,
   saveConfig,
   servicePort,
   DEFAULT_AGENT_PORT,
@@ -23,6 +24,12 @@ describe("config (M8.3)", () => {
     delete process.env["TAC_AGENT_PORT"];
     delete process.env["TAC_BIND_LAN"];
     delete process.env["TAC_ALLOW_HOSTS"];
+    delete process.env["TAC_TELEMETRY_TLS_KEY"];
+    delete process.env["TAC_TELEMETRY_TLS_CERT"];
+    delete process.env["TAC_TELEMETRY_TLS_CA"];
+    delete process.env["TAC_TELEMETRY_HERO_FINGERPRINT"];
+    delete process.env["TAC_TELEMETRY_PORT"];
+    delete process.env["TAC_TELEMETRY_BIND"];
     if (savedEnv["TAC_PORT"]) process.env["TAC_PORT"] = savedEnv["TAC_PORT"];
     if (savedEnv["TAC_AGENT_URL"]) process.env["TAC_AGENT_URL"] = savedEnv["TAC_AGENT_URL"];
     if (savedEnv["TAC_AGENT_PORT"]) process.env["TAC_AGENT_PORT"] = savedEnv["TAC_AGENT_PORT"];
@@ -111,5 +118,27 @@ describe("config (M8.3)", () => {
     expect(servicePort()).toBe(4141);
     process.env["TAC_PORT"] = "not-a-port";
     expect(servicePort()).toBe(DEFAULT_PORT);
+  });
+
+  it("resolves packaged telemetry pairing from config with environment overrides", () => {
+    const config = {
+      ...defaultConfig(),
+      telemetry: {
+        tlsKey: "zoe.key.pem",
+        tlsCert: "zoe.cert.pem",
+        tlsCa: "ca.cert.pem",
+        heroFingerprint: "AA:BB",
+        port: 7443,
+        bind: "192.168.1.108",
+      },
+    };
+    expect(resolveTelemetryConfig(config)).toEqual(config.telemetry);
+    process.env["TAC_TELEMETRY_PORT"] = "8443";
+    expect(resolveTelemetryConfig(config)?.port).toBe(8443);
+  });
+
+  it("fails closed on partial telemetry pairing", () => {
+    process.env["TAC_TELEMETRY_TLS_KEY"] = "zoe.key.pem";
+    expect(() => resolveTelemetryConfig(defaultConfig())).toThrow(/incomplete/);
   });
 });

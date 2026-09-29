@@ -7,11 +7,12 @@
 
 Tarkov is the deepest progression game ever shipped, and its tooling ecosystem is a scatter of single-purpose reference sites: one for prices, one for checklists, one for maps, one for metas. The player is the integration layer — alt-tabbing, cross-referencing, holding the plan in their head. Post-1.0 the stakes rose: progression is permanent, story choices are irreversible, prestige is the only do-over. Nobody built the brain that sits above all of it.
 
-**Tarkov AI Companion is that brain — "The Coach."** Not another tracker. Not another wiki mirror. A *proactive* agentic suite that ingests the entire game (data APIs + the wiki's full mechanical knowledge), reconstructs your personal state automatically, optimizes everything that can be optimized, and coaches you like a veteran sherpa who has read every page and watched every one of your raids — planning before, debriefing after, and speaking up the moment a choice matters. It doesn't wait to be asked.
+**Tarkov AI Companion is that brain — "The Coach."** Not another tracker. Not another wiki mirror. The player supplies intent: character, mode, target outcome, constraints, and any route they simply want to run. The Companion reconstructs state, resolves the complete dependency path, and compresses raids-to-goal without pretending to make small human choices on the player's behalf. It speaks up when evidence, sequencing, or an irreversible choice matters—not to manufacture decisions the player never delegated.
 
 ## The dream (full scope)
 
 **Progression intelligence** — the core moat
+- User-selected finish lines: Kappa, Lightkeeper, a story ending, prestige, level, or a custom task set
 - Per-raid task batching from a real solver (never "a sorted list" — an actual plan)
 - Story chapters, all 4 endings, optional branches, decision foresight ("this choice locks out Savior")
 - Kappa, Lightkeeper, hideout, prestige — goal-conditional, multi-objective, replanned after every raid
@@ -51,6 +52,8 @@ Tarkov is the deepest progression game ever shipped, and its tooling ecosystem i
 4. **Safe > clever.** Read-only on everything the game writes. No memory, no injection, no input automation — ever. Gray-zone features ship feature-flagged and default-off. We keep the account.
 5. **Honest ceilings.** If the data can't support a feature (logs don't contain hideout state), we say so and design the best legitimate approximation — we don't pretend.
 6. **Progression is the product.** Every feature must move the player toward a goal faster or make the next session smarter. Delight is measured in saved raids.
+7. **The player owns intent.** The Companion optimizes the path after the player chooses the character and goal. It does not recommend who to play, invent a “tonight,” or spend attention on obvious choices.
+8. **Knowledge before recommendations.** A plan is only as valuable as its task, objective, story, prestige, and unlock graph. Canonical IDs, provenance, cross-source reconciliation, and visible uncertainty are release gates—not data chores deferred behind UI work.
 
 ## Who it serves
 

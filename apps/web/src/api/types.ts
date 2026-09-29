@@ -15,9 +15,9 @@ export interface HealthResponse {
   version: string;
   snapshotVersion: string;
   profileKey: string;
-  /** the active profile's session plane; `pvp-season` is capture-only (SPEC #11) */
+  /** the active profile's isolated session and world-data plane */
   gameMode: string;
-  /** "parked" on capture-only planes — planning routes 409 until a validated seasonal snapshot exists */
+  /** "parked" only when an unrecognized future plane is quarantined */
   planning?: "active" | "parked";
   gameVersion?: string | null;
   patchDetected?: boolean;
@@ -70,8 +70,41 @@ export interface BackfillResult {
 export type Goal =
   | { type: "kappa" }
   | { type: "lightkeeper" }
+  | { type: "ending"; endingId: "savior" | "survivor" | "fallen" | "debtor" }
+  | { type: "prestige"; level: number }
   | { type: "level"; level: number }
   | { type: "tasks"; ids: string[] };
+
+export interface GoalStoryTargetReceipt {
+  chapterId: string;
+  chapterName: string;
+  objectiveId?: string;
+  objectiveName?: string;
+  maps: string[];
+  applicability: "required" | "conditional";
+  conditions: Array<{ decision: string; option: string }>;
+}
+
+export interface GoalCompilationReceipt {
+  ready: boolean;
+  blockers: string[];
+  tasks: { total: number; completed: number; remaining: number };
+  story: { total: number; completed: number; remaining: number; conditional: number };
+  nextStoryTargets: GoalStoryTargetReceipt[];
+  storyAlternativeGates: Array<{ taskId: string; semantics: "any"; chapterIds: string[] }>;
+  prestigeStages: Array<{
+    level: number;
+    prestigeId: string;
+    taskIds: string[];
+    storyTargets: Array<{
+      chapterId: string;
+      objectiveId?: string;
+      status: "complete";
+      conditions?: Array<{ decision: string; option: string }>;
+    }>;
+    otherConditions: Record<string, unknown>[];
+  }>;
+}
 
 export interface PlannerWeights {
   task: number;
@@ -84,6 +117,12 @@ export interface PlannerWeights {
 export interface GoalsResponse {
   goals: Goal[];
   weights?: PlannerWeights;
+  isDefault?: boolean;
+  catalog?: {
+    endings: Array<{ id: Extract<Goal, { type: "ending" }>["endingId"]; name: string; subtitle: string }>;
+    prestige: { currentLevel: number; maxLevel: number };
+  };
+  receipt?: GoalCompilationReceipt;
 }
 
 export interface PlannedRaidTask {
@@ -235,6 +274,7 @@ export interface PlanResponse extends Plan {
   /** alternative attachment point some services use: warnings beside the plan */
   warnings?: ForesightWarning[] | Record<string, ForesightWarning[]>;
   mission?: MissionStatus;
+  goalReceipt?: GoalCompilationReceipt;
 }
 
 export interface MissionEffortSample {
@@ -293,6 +333,28 @@ export interface MissionStatus {
 export type ForesightResponse = ForesightWarning[] | { warnings: ForesightWarning[] };
 
 // ---------- §7 quartermaster ----------
+
+export interface MapPreparationObjective {
+  source: "task" | "storyline";
+  taskId: string;
+  taskName: string;
+  objectiveId: string;
+  description: string;
+  hint: string | null;
+  type: string;
+  optional: boolean;
+  progress: { count: number; complete: boolean } | null;
+  target: number;
+  trader: string;
+  status: TaskGraphStatus;
+  minPlayerLevel: number;
+  wikiLink: string | null;
+}
+
+export interface MapPreparationResponse {
+  scope: { status: "started"; source: "eft-log"; activeTasks: number; activeStorySteps: number; note: string };
+  maps: Array<{ name: string; objectives: MapPreparationObjective[] }>;
+}
 
 export type RouteKind = "flea" | "trader" | "barter" | "craft" | "find-in-raid";
 
@@ -370,21 +432,37 @@ export interface StoryStageCondition {
 export interface StoryStage {
   id: string;
   name: string;
+  sourceTaskId?: string;
+  sourceObjectiveId?: string;
+  sourceObjectiveKind?: "storyQuestObjective" | "storyObjective";
   hint?: string;
   maps?: string[];
   optional?: boolean;
+  mutuallyExclusiveWith?: string[];
+  endingId?: "savior" | "survivor" | "fallen" | "debtor";
+  unlocks?: { type: string; id?: string; name: string }[];
   /** present when this stage IS a decision point */
   decision?: string;
   /** present when this stage only exists under a prior decision branch */
   condition?: StoryStageCondition;
+  /** all listed decisions must match for this stage to apply */
+  conditions?: StoryStageCondition[];
+  endingIds?: ("savior" | "survivor" | "fallen" | "debtor")[];
 }
 
 export interface StoryChapter {
   id: string;
   name: string;
+  sourceTaskId?: string;
   wikiPage: string;
   order: number;
+  description?: string;
+  notes?: string;
+  activation?: string;
+  autoStart?: boolean;
   addedIn?: string;
+  requirements?: string[];
+  questUnlocks?: string[];
   stages: StoryStage[];
 }
 
@@ -407,6 +485,26 @@ export interface StoryEnding {
   name: string;
   subtitle: string;
   description: string;
+  route?: Array<{ label: string; value: string; decision?: string; option?: string; note?: string }>;
+}
+
+export interface StoryChapterEvaluation {
+  chapterId: string;
+  status: "not-started" | "in-progress" | "complete" | "blocked";
+  stagesComplete: number;
+  stagesTotal: number;
+  optionalStagesTotal: number;
+  unresolvedDecisions: number;
+  wikiRevisionId?: number;
+}
+
+export interface StoryEvaluation {
+  chapters: StoryChapterEvaluation[];
+  completedChapterIds: string[];
+  completedObjectiveIds: string[];
+  invalidStageIds: string[];
+  invalidDecisions: { decisionId: string; optionId: string }[];
+  blockers: string[];
 }
 
 export interface StoryResponse {
@@ -421,12 +519,93 @@ export interface StoryResponse {
     stages?: Record<string, boolean>;
     decisions?: Record<string, string>;
   };
+  /** Canonical, Wiki-gated evaluation supplied by the service. */
+  evaluation?: StoryEvaluation;
 }
 
 // ---------- graph summary ----------
 
 /** Tolerant — normalized via readGraphSummary(). */
 export type GraphSummaryResponse = Record<string, unknown>;
+
+export type TaskGraphStatus = "completed" | "failed" | "started" | "available" | "unverified" | "locked" | "blocked";
+
+export interface TaskGraphNode {
+  id: string;
+  name: string;
+  trader: { id: string; name: string };
+  map: { id: string; name: string } | null;
+  minPlayerLevel: number;
+  faction: string;
+  status: TaskGraphStatus;
+  statusSource: "progress" | "eft-log" | "derived";
+  goalPath: boolean;
+  kappaRequired: boolean;
+  lightkeeperRequired: boolean;
+  wikiLink: string | null;
+  directUnlocks: number;
+}
+
+export interface TaskGraphEdge {
+  from: string;
+  to: string;
+  kind: "requirement" | "failure";
+  statuses: string[];
+}
+
+export interface TaskGraphResponse {
+  nodes: TaskGraphNode[];
+  edges: TaskGraphEdge[];
+  summary: Record<TaskGraphStatus, number>;
+  knowledge: {
+    snapshotVersion: string;
+    sessionPlane: string;
+    worldMode: string;
+    scopeWarning: string | null;
+    overlay: { applied: boolean; version: string; commit: string; reason: string | null };
+    wiki: {
+      observedAt: string;
+      pages: number;
+      tasks: number;
+      objectiveCoveragePercent: number;
+      blockerCount: number;
+      ready: boolean;
+    } | null;
+  };
+  progression: ProgressionStatus & {
+    apiAvailable: boolean;
+    apiUnavailableReason: string | null;
+  };
+  lastLogSyncAt: string | null;
+}
+
+export interface TaskGraphDetail {
+  id: string;
+  name: string;
+  experience: number;
+  availableDelaySeconds: { min: number | null; max: number | null };
+  wikiLink: string | null;
+  requirements: Array<{ taskId: string; name: string; statuses: string[]; satisfied: boolean }>;
+  unlocks: Array<{ id: string; name: string }>;
+  fails: Array<{ id: string; name: string }>;
+  failedBy: Array<{ id: string; name: string }>;
+  objectives: Array<{
+    id: string;
+    type: string;
+    description: string;
+    optional: boolean;
+    maps: string[];
+    progress: { count: number; complete: boolean } | null;
+  }>;
+  traderRequirements: Array<{
+    trader: { id: string; name: string } | null;
+    requirementType: string;
+    compareMethod: string;
+    required: number | null;
+    actual: number | null;
+    satisfied: boolean | null;
+  }>;
+}
 
 // ---------- §5.4 environment & insights ----------
 
@@ -442,7 +621,7 @@ export interface SettingDiff {
 /** Tolerant — normalized via readSettingsDiffs() / readAudit(). */
 export type EnvironmentSettingsResponse = Record<string, unknown>;
 
-// ---------- Coach Config Audit + ADS 1:1 helper ----------
+// ---------- Coach Config Audit + sensitivity readout ----------
 
 export type AuditSeverity = "high" | "medium" | "low";
 
@@ -465,9 +644,8 @@ export interface SensitivityReadout {
   hipfire?: number;
   ads?: number;
   optic?: number;
-  oneToOneTarget?: number;
+  baseFov?: number;
   ratio?: number;
-  matchesOneToOne: boolean;
 }
 
 export interface AuditResult {
@@ -507,6 +685,58 @@ export interface PerfMapRow {
 }
 
 export type PerfResponse = PerfMapRow[] | { maps?: PerfMapRow[]; rows?: PerfMapRow[] };
+
+export interface RuntimeDiagnosticsResponse {
+  service: { pid: number; uptimeSec: number; cpuPct: number; rssMiB: number; heapUsedMiB: number };
+  telemetry: { running: boolean; subscribers: number; intervalMs: number; bufferedSamples: number; demandGated: boolean };
+  logSync: {
+    mode: "on-demand" | "continuous";
+    configuredPath: string | null;
+    pollIntervalMs: number | null;
+    lastSyncAt: string | null;
+    lastDurationMs: number | null;
+    lastResult: { parsedEvents: number; quests: number; raidsEnded: number; quarantined: number } | null;
+  };
+  boundaries: { scansRecordingShare: boolean; importsPresentMonOnDemand: boolean };
+  experiment: {
+    ingestConfigured: boolean;
+    transport: "outbound-HERO-to-ZOE-mTLS";
+    port: number;
+    zoeObserverRunning: boolean;
+    zoeObserverLastError: string | null;
+    hosts: number;
+    batches: number;
+    records: number;
+    latest: { host_id: string; boot_id: string; seq_end: number; received_utc_ns: string } | null;
+  };
+}
+
+export type BaselineGate = "UPDATES_IN_PROGRESS" | "UPDATED_VERIFIED" | "DEFERRED_FROZEN";
+export type GameFirstMode = "UNKNOWN" | "DORMANT" | "OBSERVE_ONLY" | "MANAGED";
+
+export interface ExperimentSetup {
+  baseline_gate: BaselineGate;
+  hero: {
+    bios_version: string | null;
+    nic_driver_version: string | null;
+    gamefirst_mode: GameFirstMode;
+    gamefirst_profile: string | null;
+    gamefirst_policy_hash: string | null;
+    gamefirst_router_boost: boolean | null;
+    gamefirst_observer_qualified: boolean | null;
+  };
+  selected_regions: string[];
+  zoe_mode: "QUIET" | "COMPANION" | "STREAMING" | "AI_LOAD" | "OTHER";
+  notes: string;
+  updated_at: string;
+}
+
+export interface ExperimentReadinessResponse {
+  setup: ExperimentSetup | null;
+  baselineReady: boolean;
+  blockers: string[];
+  storage: { hosts: number; batches: number; records: number; latest: RuntimeDiagnosticsResponse["experiment"]["latest"] };
+}
 
 // ---------- telemetry (live observability — GET /api/telemetry/*, WS telemetry.sample) ----------
 
@@ -993,6 +1223,8 @@ export interface ProgressionStatus {
   pendingRegression?: ProgressReconciliationView | null;
   /** restorable pre-apply progression snapshots, newest first */
   snapshots?: { id: number; ts: string; reason: string }[];
+  /** Counts reported by the active mode's TarkovTracker projection. */
+  upstreamTasks?: { total: number; completed: number } | null;
 }
 
 export interface TarkovTrackerSyncResponse {

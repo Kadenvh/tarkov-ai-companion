@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { isGameMode, type GameMode, type SessionMode } from "@tac/shared";
+import type { GameMode, SessionMode } from "@tac/shared";
 import { listSessionFolders, sessionStreams, type SessionFolder } from "./logs/discover.js";
 import { parseLogFileText, type ParsedEvent } from "./logs/parse.js";
 import { RaidAssembler, type RaidSignal } from "./logs/raids.js";
@@ -13,7 +13,7 @@ import type { ProfileStore } from "./store.js";
  * Mode windows: a session's events are attributed to the `Session mode:` window
  * they fall in, not to the session as a whole — one game session can switch
  * between the main character and the KORD BREACH Seasonal Character (EFT 1.1).
- * Windows on a quarantined plane (`pvp-season`/`unknown`) are counted in
+ * Windows outside the selected profile's plane (or `unknown`) are counted in
  * `eventsQuarantined` and never applied.
  *
  * (profileId, version) breakpoints: sessions are attributed to the PMC profile
@@ -151,7 +151,7 @@ export function backfillHistory(store: ProfileStore, opts: BackfillOptions): Bac
       if (signal.type !== "ended") return;
       if (signal.draft.mode === targetMode) {
         if (store.recordRaid(signal.draft, "backfill", scan.folder.version) !== null) result.raidsRecorded++;
-      } else if (!isGameMode(signal.draft.mode)) {
+      } else {
         result.eventsQuarantined++;
       }
     };
@@ -165,7 +165,7 @@ export function backfillHistory(store: ProfileStore, opts: BackfillOptions): Bac
           if (currentMode === targetMode) {
             if (store.applyQuestEvent({ taskId: ev.taskId, status: ev.status, ts: ev.ts }, "backfill", false))
               result.questEventsApplied++;
-          } else if (!isGameMode(currentMode)) {
+          } else {
             result.eventsQuarantined++;
           }
           break;
@@ -173,7 +173,7 @@ export function backfillHistory(store: ProfileStore, opts: BackfillOptions): Bac
           if (currentMode === targetMode) {
             if (store.recordFleaSale({ itemId: ev.itemId, amount: ev.amount, ts: ev.ts }, false))
               result.fleaSalesRecorded++;
-          } else if (!isGameMode(currentMode)) {
+          } else {
             result.eventsQuarantined++;
           }
           break;

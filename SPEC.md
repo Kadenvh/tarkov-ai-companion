@@ -1,5 +1,5 @@
 # SPEC — Tarkov AI Companion
-### v1.13 · 2026-08-06 · the build contract
+### v2.0 · 2026-08-16 · knowledge-first progression speedrun contract
 
 > Governs spec-driven development. [VISION.md](VISION.md) says why; [NORTH-STAR.md](NORTH-STAR.md) says how we decide; this says **what, exactly**. Architecture deep-dive: [docs/DESIGN.md](docs/DESIGN.md). Evidence: [docs/research/](docs/research/) (all claims live-verified 2026-07-11).
 >
@@ -23,8 +23,10 @@
 > **v1.11 (2026-08-03):** KORD BREACH / EFT 1.1 data is staged, diffed,
 > validated, and explicitly activated as snapshot `1.1.0.0.46624`. Snapshot
 > downloads can no longer silently change the running world model. The new
-> Seasonal Character remains a distinct, unsupported profile identity until a
-> safe source exposes it; it must never be aliased onto main PvP progression.
+> Seasonal Character remains a distinct profile identity and must never be
+> aliased onto main PvP progression. TarkovTracker's `SZN_` token support is
+> accepted for progression reads. A separately validated and pinned Seasonal
+> world snapshot now enables planning without changing the Regular/PvE pin.
 >
 > **v1.12 (2026-08-04):** the seasonal quarantine is now enforced in code, not
 > just documentation. Logs expose a stable seasonal identity (`Session mode:
@@ -43,6 +45,22 @@
 > deliberately not an overlay, because the OR-group and trader-rep gates are
 > inexpressible in the upstream task schema. Ecosystem gates moved: seasonal
 > world-data framework merged upstream; TarkovTracker shipped seasonal mode.
+>
+> **v2.0 (2026-08-16):** the player—not the app—chooses character and finish
+> line. V2 is a progression speedrun system for Kappa, Lightkeeper, a selected
+> story ending, prestige, level, or custom tasks. Before adding planner polish,
+> the world model must reconcile tarkov.dev with the current proof-backed data
+> overlay and Wiki evidence, bind story/prestige nodes to canonical IDs, retain
+> provenance, and pass an automated knowledge audit. “Impact” becomes
+> goal-conditional marginal route value rather than raw descendant count.
+>
+> **v2.1 (2026-09-01 UTC):** Seasonal is pinned to installed build
+> `1.1.0.1.46911` with immutable TarkovTracker overlay 1.80. Ordinary task and
+> Storyline planning pass the canonical audit. The separate Wiki task receipt
+> is audited-but-conflicted because the public Wiki describes Regular task
+> dependencies and Kappa flags; those 324 visible discrepancies do not
+> overwrite Seasonal data. Seasonal Prestige remains blocked on three
+> regular-fallback task references absent from its graph.
 >
 > **v1.3 (2026-08-01):** the mission-intelligence loop is closed. Raid-start
 > plan snapshots and explicit Reviews now produce Plan Hit Rate, inspectable
@@ -148,7 +166,8 @@ The world model. **Everything downstream keys on tarkov.dev 24-hex IDs.**
 | M1.3 | **Wiki ingestion** via MediaWiki API (`action=parse&prop=wikitext`): parse `Infobox quest` (given by, previous, leads to, reqkappa, location, requirements) + Objectives/Rewards sections (incl. Intel-Center-scaled rewards wiki-only data); polite rate limiting + on-disk cache; CC BY-NC-SA 3.0 attribution (non-commercial) | Parses ≥95% of quest pages without manual fixes; per-page parse fallback logs, never crashes |
 | M1.4 | **Cross-validation:** wiki ⟷ tarkov.dev diff (prereqs, kappa flags, trader) → drift report | Known-good on 1.0.6: discrepancy list reviewed & triaged into `data/overlay/` |
 | M1.5 | Curated **story dataset** `data/story/*.json`: 10 chapters, stages, 4 endings, decision points w/ consequences, chapter↔trader-task links; seeded from verified wiki research | Schema-validated; every decision has `locks[]`/`unlocks[]` ending effects |
-| M1.6 | Graph builder: task DAG w/ gates (level, trader LL, prereq status incl. `failed`, faction, prestige, keys) + failCondition exclusivity sets | Active 1.1 regular invariants: **510 tasks, 257 Kappa, 7 Lightkeeper**, acyclic graph, known branch triads resolve; counts are versioned, not historical constants |
+| M1.6 | Graph builder: task DAG w/ gates (level, trader LL, prereq status incl. `failed`, faction, prestige, keys) + failCondition exclusivity sets | Active 1.1 raw regular invariants: **510 tasks, 257 Kappa, 7 Lightkeeper**; reconciled overlay 1.66 graph: **480 active tasks, 231 legacy Kappa flags**, acyclic, known branch triads resolve; counts are versioned, not historical constants |
+| M1.7 | Reconciled progression knowledge plane: apply a pinned `tarkov-data-overlay` after base data, preserve per-field provenance, ingest story/prestige/seasonal metadata, and audit joins | Every plannable goal node resolves to canonical task/objective IDs or an explicit reviewed exception; dangling edges/cycles block promotion; `corepack pnpm knowledge:audit` emits the receipt |
 
 ### M2 — State Engine `packages/state-engine`
 The player model. Local-first, per profile (PvP/PvE × account).
@@ -169,8 +188,8 @@ The moat. Deterministic, testable, explainable.
 
 | Req | Requirement | Acceptance |
 |---|---|---|
-| M3.1 | Goal model: any subset of {Kappa, ending E, Lightkeeper, hideout targets, level N, custom task sets} | Goals compose without conflict; infeasible goals explained |
-| M3.2 | **Raid Director**: rolling ~5-raid horizon; each raid = (map, task batch, prep list); greedy + discounted one-raid lookahead ranks compatible active work by inspectable task value per expected raid. Task receipts separate completion, XP, downstream unlocks, and Kappa/LK facts from objective/review-grounded effort; route receipts expose immediate/follow-on utility, unlock timing, and relevant level thresholds | Given a mid-game fixture profile, produces explainable batches a strong player judges sane; every score is reconstructable from its receipt; a lower immediate candidate wins when it opens a demonstrably stronger next raid; **replan < 2 s** |
+| M3.1 | Goal model: any subset of {Kappa, selected story ending, Lightkeeper, prestige N, level N, custom task sets} | Each goal compiles to a canonical dependency closure with branch policy and provenance; goals compose without conflict; infeasible or under-sourced goals are explained, never guessed |
+| M3.2 | **Raid Director**: rolling horizon over the player-selected character and goals; batch compatible active work by goal-conditional marginal raids saved. Receipts separate immediate completion/XP, direct and valuable downstream unlocks, gate relief, branch effects, newly created same-map opportunities, and review-grounded effort | A task may outrank a locally better task when it unlocks a higher-value future batch (including another map); every component and source is reconstructable; raw descendant count alone cannot decide rank; **replan < 2 s** |
 | M3.3 | **XP/level simulator** along the plan; gate-stall detection (Collector@45, flea 25/30/35/40, trader LLs) | Correctly predicts stall in a constructed stall fixture |
 | M3.4 | **Foresight Guard**: warnings from failConditions exclusivity + story decision graph; blocking confirmations on irreversible choices | Every mutually-exclusive branch + every story decision emits a warning with consequence text |
 | M3.5 | **Quartermaster**: per-item cheapest acquisition (flea @ level-gate vs trader vs barter vs craft) with task-unlock awareness; craft-timer schedule; FIR-needs routed to planned raids w/ coordinates | Shopping list for next-N-raids with total cost; craft starts scheduled against plan timeline |
@@ -192,11 +211,12 @@ Claude over ground truth. Grounded, never guessing.
 |---|---|---|
 | M5.1 | Service daemon: hosts watchers, REST+WS API, serves web | Survives sleep/wake + game restarts; auto-starts option |
 | M5.2 | **Raid Route** view (route receipt + raid cards: batch, prep, warnings) | Primary screen usable at second-monitor glance distance |
-| M5.3 | Goals dashboard: Kappa %, story/ending tracker (port tsx artifact), LK, hideout | Story tracker feature-parity with prior artifact v2 |
-| M5.4 | Quartermaster view (buy/barter/craft/FIR w/ prices) | One-screen pre-session shopping run |
+| M5.3 | Goals dashboard plus a dedicated **Storyline** workspace: 10 Wiki-backed chapter cards, canonical objective/branch tracking, chapter-level completion controls, versioned manual profile persistence, ending foresight, a non-mutating target-ending route preview, and per-step Raid Preparation briefings | Story progress survives restarts and retains 200 pre-mutation versions; target routes distinguish recorded facts from hypothetical planning; unlocked next steps expose Wiki context and canonical IDs before queueing |
+| M5.4 | Raid Preparation: Quartermaster buy/barter/craft/FIR planning plus an expandable canonical map task board | One screen shows shopping needs, every incomplete mapped objective from an EFT-log-confirmed active task, and each unlocked chapter's current required map-backed Storyline step; merely incomplete/available trader tasks stay hidden; multi-map work appears in every applicable bucket with source grouping and Wiki provenance |
 | M5.5 | Map view: live position (screenshot events) on tarkov.dev-style map; **spawn-aware route overlay** for the selected batch (v1: waypoint straight-line/hand-authored graphs; navmesh = open question) | Position marker < 2 s after screenshot; route renders for batch objectives |
 | M5.6 | Between-raid cost instrumented (NSM counter-metric) | Time-in-app metric visible to us |
 | M5.7 | **Raid Workspace:** live operations during a raid; latest-completed review, Ledger, analytics, and adaptation between raids | One destination opens automatically on raid start/end; compact panel captures live pulses and edits the same latest-raid Review record as the full workspace ✅ |
+| M5.8 | **Tasks workspace + progression graphs:** one ordinary-task dataset exposed through List, Traders, Maps, and Graph lenses, plus a Story/Endings route graph | All task lenses share canonical status, goal relevance, Wiki evidence, and direct-unlock impact. Graph is an interactive top-to-bottom canvas with pan/zoom, minimap, fit controls, and complete-chain isolation; story edges render only canonical requirements and ending assignments. TarkovTracker remains the manual correction/write owner. ✅ |
 
 ### M6 — Environment & Meta (expanded scope)
 | Req | Requirement | Tier | Acceptance |
@@ -205,6 +225,7 @@ Claude over ground truth. Grounded, never guessing.
 | M6.2 | NVIDIA optimization: per-game driver profile (DRS) recommendations + apply; Reflex/DLSS guidance | T0 | Profile applied & verified via nvidia-smi/NVAPI query |
 | M6.3 | **Performance monitor**: frame telemetry (PresentMon-class ETW), per map/settings/patch; regression alerts | T0 | FPS percentiles per raid stored in journal; patch regression flagged |
 | M6.4 | Trending-meta feeds: ammo tiers, loadout metas (tarkov.dev data + curated sources) surfaced in briefings | T0 | Ammo recommendations match current-patch data |
+| M6.5 | **Dual-PC telemetry experiment:** strict QPC/UTC records, global WAL store, outbound-only HERO batches, paired mTLS ingest, clock exchange, quality flags, and separate frame/network/Tarkov/ZOE lanes. System changes and route conditions remain manual. | T0 | Duplicate batches are idempotent; conflicting sequences fail closed; unavailable counters persist as `NULL`; no HERO listener or remote polling exists |
 
 ### M7 — Personal Insights
 | Req | Requirement | Acceptance |
@@ -268,9 +289,109 @@ Single installable Windows app (Electron): main spawns service+agent sidecars on
 
 ## 4. Forward backlog
 
-Long-term, high-value data collection is the center of the application.
-Planning, coaching, overlays, and streaming surfaces are consumers of the
-versioned Raid Ledger rather than independent product centers.
+V2 is ordered by epistemic dependency: trustworthy progression knowledge,
+then goal compilation, then impact/route optimization, then presentation.
+The versioned Raid Ledger remains the personal-effort evidence source, but it
+cannot compensate for an incomplete world graph.
+
+### V2 — progression speedrun core
+
+1. ✅ **Reconciled knowledge plane (first slice, 2026-08-16):** pin and ingest the current
+   `tarkov-data-overlay` over the active tarkov.dev snapshot, including shared
+   and mode-specific task patches, disabled/additional tasks, story objectives,
+   prestige requirements, and seasonal metadata. Preserve source/version and
+   field-level provenance; never silently mutate the active snapshot. Overlay
+   1.66 is pinned to commit `29eaf502`; regular/PvE task projections, canonical
+   story, prestige, and 39 seasonal perks are loaded and audited. Regular task,
+   ending, and prestige goal compilation are structurally ready. PvE reports four
+   unresolved prestige-task references from its regular-data fallback.
+   **Cross-plane correction (2026-08-16):** the overlay's 119 story-quest IDs
+   are a canonical namespace distinct from ordinary trader tasks, not failed
+   identity joins. The two explicit chapter→task unlocks are now typed and
+   audited as one OR gate: completing either Batya or The Ticket unlocks
+   Network Provider - Part 1. Both target references resolve in regular and
+   PvE; no name-based or guessed story↔task equivalence is permitted.
+2. 🚧 **Wiki evidence loop:** use MediaWiki as structured validation and gap
+   evidence, with cached polite reads, attribution, parser coverage, and a
+   reviewable base↔overlay↔Wiki drift report. Scraping is a fallback for facts
+   the API cannot expose, not an unversioned runtime dependency.
+   **Live gate (2026-08-17):** `corepack pnpm wiki:story-audit` records MediaWiki
+   revision IDs and performs one-to-one canonical↔Wiki matching for all ten
+   chapters. The Ticket is reconstructed from revision 346748 at 145/145
+    objectives with exact optionality and explicit route conditions. All ten
+    chapters pass; unmatched rows at differing source grains remain visible in
+    separate canonical-coverage and Wiki-coverage receipts. Three reviewed Wiki
+    corrections apply to Tour, Falling Skies, and Boreas.
+    **Seasonal task gate (2026-08-21):** the live `pvp-season` audit checked
+    448 Wiki pages for 461 canonical tasks and matched 1,192/1,356 objectives
+    (87.9%). It remains blocked by 330 task discrepancies, dominated by missing
+    Kappa flags and prerequisite/unlock edges in the current upstream payload.
+    Triage shared-field loss against the trusted snapshot before treating true
+    Seasonal additions/removals as mode-specific drift; do not mark this audit
+    ready or silently borrow the Regular graph.
+3. 🚧 **Goal-complete model:** implement selected ending and prestige targets,
+   consume the canonical story-quest plane and the explicit cross-plane unlock
+   bridge, and represent branch/OR gates.
+   Kappa and Lightkeeper use the same goal compiler rather than special UI
+   labels. Unsupported seasonal planning remains parked, not aliased.
+   **Compiler foundation (2026-08-16):** `compileProgressionGoals()` now emits
+   separate task IDs, canonical story targets, evidence-backed story OR gates,
+   and sequential prestige stages. It blocks unknown endings, out-of-range
+   prestige levels, missing prestige tasks, and Wiki-unverified story targets.
+   Canonical player story-state evaluation is now connected to `/api/story`;
+   mutually exclusive stages are counted as one OR unit, conjunctive route
+   conditions select only the player's branch, and invalid IDs are rejected
+   before persistence.
+   **Runtime slice (2026-08-17):** `/api/goals` and the V2 Goals surface now
+   accept selected endings and prestige levels, compile every proposed goal
+   before persistence, and reject blocked knowledge with a 409 receipt. The
+   receipt separates task closure, required story progress, unresolved branch
+   targets, cross-plane OR gates, and sequential prestige stages; `/api/plan`
+   uses the compiled task closure and carries the same receipt. Ending-only
+   story objectives are shown as canonical critical-path requirements, not
+   invented raid recommendations. Remaining: schedule applicable story
+   objectives only after their map/constraint semantics are strong enough for
+   the Raid Director.
+4. **Impact V2:** compute goal-conditional marginal route value from direct
+   unlocks, weighted downstream closure, gate relief, branch consequences,
+   and the map batches an unlock creates. Combine with observed personal effort
+   only after structural value is correct. Ship fixtures for cross-map unlock
+   cases such as a Customs completion opening valuable Shoreline work.
+5. 🚧 **Speedrun surface:** show chosen goal, dependency critical path, best
+   currently executable batches, alternative cost, and receipts. Remove
+   “tonight,” character-selection advice, and low-agency recommendation copy.
+   The Goals surface accepts player-selected ending/prestige inputs and shows a
+   compiler-backed task/story critical-path receipt. The Tasks workspace adds
+   List, Traders, Maps, and Graph lenses over the same complete reconciled
+   ordinary-task DAG, with goal/actionable/remaining scopes, impact/level/name
+   sorting, trader/map/status/impact filters, expandable prerequisites/
+   objectives/unlocks/branch effects, and direct EFT Wiki evidence links. The
+   Graph lens adds pan/zoom/minimap controls and full ancestor-and-descendant
+   chain isolation. The Story tracker adds a route graph of
+   canonical chapter requirements and ending assignments without inventing a
+   linear order where the source does not define one. Executable batch and
+   alternative-cost presentation remains in the Raid Route refinement.
+
+   EFT logs provide explicit task-started, task-finished, and task-failed
+   events. They do not provide a task-available event: availability and lockout
+   are derived from the canonical graph plus known player state. Story stages
+   with ordinary source-task bindings can eventually consume those events, but
+   chapter-native objective completion remains a separate capture/manual-state
+   problem and is not inferred from silence.
+   Trader requirements participate in the Tasks status receipt: known unmet
+   gates are blocked, missing trader state is unverified, and “available” is
+   presented as requirements-met rather than proof EFT offered the task.
+
+6. 🚧 **Editable task model:** keep upstream ordinary tasks immutable and layer
+   profile-scoped annotations/custom work over canonical IDs. Required fields:
+   stable local ID, title, trader, LL band (`LL1`–`LL4` or `Essential`), objective
+   text/type/count, zero-or-more canonical maps, prerequisite/unlock/failure links,
+   Wiki/source URL, notes, and provenance (`tarkov.dev`, overlay, Wiki, or manual).
+   Editing an upstream task creates an override/annotation; it never rewrites the
+   pinned snapshot. Custom objectives must flow through the same Tasks lenses and
+   Raid Preparation map projection. Remaining work: persistence/API/editor UI,
+   link validation/cycle checks, export/import, and conflict presentation when a
+   later overlay disagrees with a manual override.
 
 **Raid chapter closeout (2026-08-01):** the full-app live and post-raid views
 are consolidated; review persistence, history, quality metrics, plan snapshots,
@@ -328,32 +449,17 @@ Raid Workspace state; OBS and broad connector expansion remain parked.
 10. ✅ **Patch resilience foundation:** snapshot downloads stage immutable data;
     regular/PvE diffs and invariant checks precede explicit activation through
     `data/snapshots/ACTIVE`. KORD BREACH 1.1 passed the full repository gate.
-11. **Season-profile source contract** *(updated 2026-08-04, research/13)*:
+11. ✅ **Season-profile source contract** *(completed 2026-08-21, research/13)*:
     the identity half is answered — logs expose `Session mode: PvpSeason`, a
     distinct seasonal profile id, and a dedicated season gateway; the
     quarantine (SessionMode plane, windowed ingestion, receipts) is built and
-    tested. Remaining, gated on the ecosystem watchlist: (a) seasonal world
-    data — json.tarkov.dev serves a provisional `pvp-season` mode from an
-    unmerged upstream PR; stage it through the normal activate gate only after
-    it merges and carries real KORD content; (b) seasonal progression —
-    TarkovTracker has no third mode yet (in progress upstream) and
-    TarkovMonitor currently crashes on seasonal sessions (their #187); watch
-    for its fix and update the local install. First safe slice when data
-    lands: a capture-only seasonal raid ledger in a separate
-    `main-pvp-season` store — never reconciled with `main-regular`.
-    *Watchlist movement (2026-08-06):* tarkov-data-manager #848 (seasonal
-    framework) **merged**; content still provisional until #852 lands.
-    **TarkovTracker shipped seasonal mode** (their #639 → PR #641); verify
-    their new per-mode seasonal token type before wiring any read.
-    TarkovMonitor #187 remains open.
-    *First slice shipped (2026-08-06):* the **capture-only seasonal profile**
-    is live — profiles are plane-scoped (`main-pvp-season` ingests only
-    PvpSeason windows; every profile quarantines other planes, closing the
-    old PvE-window leak too), a status-bar profile switcher selects
-    PvP/PvE/Seasonal, planning routes 409 as parked on the seasonal profile,
-    and TarkovTracker sync never touches it. Remaining here: seasonal
-    planning via a validated `pvp-season` snapshot after upstream #852, and
-    a TT seasonal-token read once their token type is verified.
+    tested. `pvp-season` is now a first-class `GameMode`: a validated current
+    snapshot is selected through `ACTIVE.pvp-season`, its `main-pvp-season`
+    profile ingests only PvpSeason windows, and planner/Tasks/Raid Preparation
+    consume that isolated world. TarkovTracker's mode-bound `SZN_` token is
+    selected independently for read-only reconciliation. Unknown future modes
+    and cross-plane windows still fail closed; Seasonal is never aliased to
+    Regular and the Companion remains read-only toward TarkovTracker.
 
 12. **Kappa goal remodel (1.1 Collector rework — research/14):** ✅ shipped
     2026-08-06. The `kappa` goal resolves to the four quest-slot anchors

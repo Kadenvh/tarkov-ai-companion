@@ -25,7 +25,7 @@ import { normalizeLocation, type ParsedEvent } from "./parse.js";
 export interface RaidDraft {
   sid: string | null;
   map: string | null;
-  /** quarantined planes (`pvp-season`/`unknown`) never reach the journal */
+  /** cross-profile and unknown planes never reach the selected journal */
   mode: SessionMode;
   shortId: string | null;
   queuedAt: string | null;

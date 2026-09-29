@@ -40,10 +40,15 @@ export type StageVisibility = "visible" | "hidden" | "conditional";
  *  - "conditional"  when the gating decision has not been made yet
  */
 export function stageVisibility(stage: StoryStage, made: DecisionsMade): StageVisibility {
-  if (!stage.condition) return "visible";
-  const chosen = made[stage.condition.decision];
-  if (chosen === undefined) return "conditional";
-  return chosen === stage.condition.option ? "visible" : "hidden";
+  const conditions = [...(stage.condition ? [stage.condition] : []), ...(stage.conditions ?? [])];
+  if (conditions.length === 0) return "visible";
+  if (conditions.some((condition) => {
+    const chosen = made[condition.decision];
+    return chosen !== undefined && chosen !== condition.option;
+  })) return "hidden";
+  return conditions.every((condition) => made[condition.decision] === condition.option)
+    ? "visible"
+    : "conditional";
 }
 
 /** Stages that currently apply to this player (visible + conditional). */
